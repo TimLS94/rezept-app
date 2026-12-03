@@ -13,13 +13,22 @@ wrong one back at you. Regenerate after changing either screen:
 
     python3 website/_generate.py
 
-## The Team ID in the association file
+## The two Team IDs in the association file
 
-`.well-known/apple-app-site-association` names the app as
-`VUNC3SZN95.com.spoondrop.app`. The prefix is the Apple Team ID, so it is not
-a constant: it belongs to whichever team owns the app, and an app transfer
-changes it. Update it in the same sitting as the transfer, or shared links
-quietly stop opening the app and nothing anywhere reports an error.
+`.well-known/apple-app-site-association` names the app twice:
+`886W9YK4YX.com.spoondrop.app` (Lion Lane LLC) and
+`VUNC3SZN95.com.spoondrop.app` (the personal team it first shipped from). The
+prefix is the Apple Team ID, and both are listed deliberately.
+
+An installed build keeps the signature it shipped with. Build 8 stays
+`VUNC3SZN95.…` on every phone it already sits on, while every build made after
+the transfer to Lion Lane LLC is `886W9YK4YX.…`. Replacing the old ID instead
+of adding the new one would stop shared links opening for everyone who
+installed before the transfer — silently, with nothing reporting an error.
+`appIDs` is an array for exactly this reason.
+
+Drop `VUNC3SZN95` once no Build 8 is left in the wild, or leave it: an unused
+app ID costs nothing, and a missing one costs a broken link nobody reports.
 
 It shipped as the literal string `TEAMID` from 2026-08-30 until 2026-11-15,
 with this section telling the reader to replace it. Nobody did, so no shared

@@ -25,7 +25,7 @@
     "production": {
       "ios": {
         "ascAppId": "6801060048",
-        "appleTeamId": "VUNC3SZN95"
+        "appleTeamId": "886W9YK4YX"
       },
       "android": {
         "serviceAccountKeyPath": "./google-service-account.json",
