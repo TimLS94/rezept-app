@@ -121,7 +121,7 @@ export default function TermsOfServiceScreen() {
 
         <Text style={styles.sectionTitle}>14. Governing Law</Text>
         <Text style={styles.paragraph}>
-          These terms shall be governed by the laws of Germany, without regard to conflict of law principles.
+          These terms are governed by the laws of the State of New York, United States, without regard to its conflict of law principles. This does not take away consumer rights that the law where you live gives you and that cannot be waived by agreement.
         </Text>
 
         <Text style={styles.sectionTitle}>15. Contact</Text>

@@ -3,8 +3,13 @@
 // §5 DDG obliges anyone offering a commercial online service from Germany to
 // name who is behind it, where they can be reached by post, and how to contact
 // them electronically without delay. It applies to the provider, not to the
-// audience, so an app written in English for the US market still needs it
-// because the person providing it lives in Berlin.
+// audience, so an app written in English for the US market still needs it.
+//
+// Since the transfer to Lion Lane LLC the provider is a New York company, not
+// a person in Berlin. The duty does not disappear with it: §18 MStV names
+// whoever is responsible for the content, and that is still someone sitting
+// in Berlin. So provider and responsible person are listed separately here,
+// exactly as on the website.
 //
 // Written in English with the German reference kept, because the people
 // reading it read English — an Impressum nobody can read satisfies the letter
@@ -29,10 +34,14 @@ export default function ImprintScreen() {
 
         <Text style={styles.sectionTitle}>Who provides SpoonDrop</Text>
         <Text style={styles.paragraph}>
-          Tim Schäfer{'\n'}
-          Husemannstr. 9{'\n'}
-          10435 Berlin{'\n'}
-          Germany
+          Lion Lane LLC{'\n'}
+          24 N Chenango St{'\n'}
+          Greene, NY 13778{'\n'}
+          United States
+        </Text>
+        <Text style={styles.paragraph}>
+          Represented by Buenyamin DeCocker, Sole Member.{'\n'}
+          Registered with the New York Department of State, DOS ID 5908180.
         </Text>
 
         <Text style={styles.sectionTitle}>Contact</Text>
@@ -50,13 +59,15 @@ export default function ImprintScreen() {
 
         <Text style={styles.sectionTitle}>Responsible for the content</Text>
         <Text style={styles.paragraph}>
-          Tim Schäfer, at the address above.
+          Tim Schäfer{'\n'}
+          Husemannstr. 9, 10435 Berlin, Germany
         </Text>
 
         <Text style={styles.sectionTitle}>Consumer dispute resolution</Text>
         <Text style={styles.paragraph}>
-          We are not obliged to take part in dispute resolution proceedings before a consumer
-          arbitration board, and we do not do so voluntarily (§36 VSBG).
+          We do not take part in dispute resolution proceedings before a consumer arbitration
+          board. Purchases are made through the App Store, so refunds and billing disputes are
+          handled by Apple.
         </Text>
 
         <Text style={styles.sectionTitle}>Recipes and content</Text>

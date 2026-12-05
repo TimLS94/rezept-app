@@ -30,6 +30,46 @@ recent purchase at that price.
 The symptom to recognise in support: "it says I already bought it, but I don't
 have it", shortly after a refund.
 
+### Six megabytes of fonts nobody ever sees
+
+The `expo export` of 2026-11-08 carries 38 font files, 7.2 MB. The app loads
+five of them. Poppins ships all 18 weights (3.0 MB) where four are used
+(616 KB), and all 19 `@expo/vector-icons` sets ship where only Ionicons is
+imported — MaterialCommunityIcons alone is 1.3 MB of nothing.
+
+Both come from importing through the package index:
+
+    import { Ionicons } from '@expo/vector-icons';
+    import { Poppins_400Regular } from '@expo-google-fonts/poppins';
+
+The index re-exports every variant as a `require()`d asset, and Metro cannot
+tree-shake those. Importing the submodule directly (`@expo/vector-icons/Ionicons`,
+and the per-weight path for Poppins) drops roughly 6 MB of the 45 MB download.
+
+This cannot ship over the air — download size lives in the native binary, so it
+needs a new build and a new submission. Not worth a review round on its own;
+fold it into the next one. Measured from the export, not from the .ipa.
+
+### Apple tells RevenueCat nothing about renewals
+
+Both App Store Server Notification URLs are empty — production and sandbox.
+Seen on the App Information page on 2026-12-05.
+
+RevenueCat therefore learns a subscription's state when the app next talks to
+it or when it next polls Apple, not when the event happens. A cancellation
+made in iOS Settings, a failed charge, a refund — each one lands late rather
+than at once. The in-app purchase key means RevenueCat can still ask Apple, so
+nothing is lost forever; it is the timing that is wrong, and the timing is
+what a refund is about.
+
+Nothing has gone wrong yet because nobody has subscribed. The first renewal
+month is when it starts to cost something.
+
+The fix is one button: **Apply in App Store Connect** in RevenueCat's app
+configuration writes both URLs itself. Do it in the Lion Lane account after
+the transfer — setting it here first only means checking it again, since
+RevenueCat says to review the notification setup after any transfer.
+
 ## 🚨 Found during the 2.1(b) rejection — 2026-11-07
 
 ### A customer can buy one recipe per price tier. Ever.
@@ -149,7 +189,12 @@ and parts of it have since been done; trust this section over that one.
       describes reporting; what it does not describe is what happens to a
       creator who keeps infringing, beyond losing the account.
 
-### Before the switch to Lion LLC
+### The switch to Lion Lane LLC — done 2026-12-05
+
+The app moved to Team ID `886W9YK4YX` on 2026-12-05. It took one afternoon,
+because there were no users and no subscribers: nothing to migrate, nothing to
+break. The same move with two hundred subscribers would have been a different
+afternoon.
 
 Checked against Apple's own criteria on 2026-10-24, so the plan is settled:
 1.0 ships from the personal account and moves afterwards. An app is
@@ -164,31 +209,61 @@ payment data, which matters for the books.
 
 Before initiating:
 
-- [ ] **TestFlight has to be switched off** — every build and tester removed
-      and the Test Information fields cleared. This is the step that surprises
-      people, because it means the beta ends before the handover.
-- [ ] Both accounts must have accepted the current paid and free agreements,
-      and neither may be mid-change.
-- [ ] No in-app purchase product id may collide with one in the LLC's account.
-      Nothing else may be called `premium_monthly` over there.
-- [ ] The app may not sit in any review state at the time — not Waiting for
-      Review, In Review, Accepted or Pending Release.
+- [x] **TestFlight switched off** — all five builds expired, testers and
+      groups removed, Test Information cleared. Apple's dialog kept the
+      criterion grey until the Test Information fields were empty, which is
+      how we learned the grey marks really are checks and not notes.
+- [x] Both accounts had the current paid and free agreements active. Lion
+      Lane's only went Active once the W-9 was signed — an unsigned tax form
+      leaves the Paid Apps Agreement in "Pending User Info", and a pending
+      agreement blocks the transfer.
+- [x] No product id collided; the LLC's account held no apps at all.
+- [x] The app sat in no review state. The five retired `recipe_unlock_*`
+      products did sit in "Developer Rejected", which is not one of the four
+      statuses Apple lists as acceptable, and App Store Connect offers no way
+      to delete a never-approved product. It did not block: that criterion is
+      worded "should", not "can't".
 
 Redone afterwards by the recipient:
 
-- [ ] **Sign in with Apple**: a transfer identifier has to be generated for
-      every existing user, and any app grouping ungrouped first — otherwise
-      those accounts do not survive. `ios.usesAppleSignIn` is true, so this
-      applies.
+- [x] **Sign in with Apple — does not apply. Verified 2026-12-05.** The
+      identifier Apple issues is scoped to the team, so a transfer strands
+      every existing Apple account. There are none; the app has no users at
+      all. Had there been any: transfer identifiers must be generated with the
+      old team's key before initiating and exchanged by the new team within 60
+      days of acceptance, after which Apple's migration endpoint goes dark and
+      the link between old and new account is gone for good.
 - [ ] Push certificates, App Groups and keychain groups carry the old Team ID.
-- [ ] RevenueCat: new App Store Connect API key and a new shared secret. The
-      webhook transfers with the app unless deleted first.
+- [x] RevenueCat — all three credentials replaced on 2026-12-05. The in-app
+      purchase key matters most: StoreKit 2 records no transaction without it,
+      so a customer can pay and receive nothing. Key id `A43PU68JVV` →
+      `9FW833SUVW`, issuer id `5a7bb058-…` → `9817588c-…`. Both had to change;
+      an unchanged issuer id means the key was made in the wrong team. The
+      .p8 downloads exactly once.
+- [x] App Store Server Notifications — set via RevenueCat's **Apply in App
+      Store Connect**, closing a gap that had been open since launch. See
+      *Apple tells RevenueCat nothing about renewals* above.
 - [ ] EAS credentials, since the signing team changes.
 - [ ] Promo codes cannot be generated after a transfer.
-- [ ] Governing law in the terms moves from Germany to the LLC's state.
-- [ ] Address in `app/imprint.tsx`, `app/terms.tsx`, `app/privacy.tsx` and the
-      six website files.
-- [ ] `TEAMID` in `website/.well-known/apple-app-site-association`.
+- [ ] **Governing law still says Germany** — `app/terms.tsx:124` and
+      `website/terms.html:51` both read "governed by the laws of Germany".
+      The contracting party is now a New York company selling to US
+      consumers. German law is a choice the parties may make, but it was
+      never chosen here; it is left over from when the provider was a person
+      in Berlin. Worth a lawyer's five minutes before it matters.
+- [x] Address in `app/terms.tsx`, `app/privacy.tsx` and the website — done,
+      and shipped over the air on 2026-12-03. The commit was not enough on its
+      own: it landed after Build 8, so installed apps kept showing the Berlin
+      address until the update went out.
+- [x] `app/imprint.tsx` now matches the website: Lion Lane LLC provides the
+      service, Tim Schäfer stays responsible for the content under §18 MStV.
+      The old text said the responsible person was "at the address above",
+      which stopped being true the moment the address above became a New York
+      one.
+- [x] Team ID in `website/.well-known/apple-app-site-association` — done
+      2026-12-03, with **both** ids listed on purpose. An installed build
+      keeps the signature it shipped with, so replacing the old id would have
+      broken shared links for everyone already on Build 8.
 
 ### Still true from the older list
 
