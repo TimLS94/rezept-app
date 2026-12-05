@@ -6,15 +6,15 @@ import * as Updates from 'expo-updates';
 
 export const APP_VERSION = {
   // Semantic version (shown to users)
-  version: '1.0.0',
+  version: '1.0.1',
   
   // Build number (incremented for each build)
   // iOS: CFBundleVersion
   // Android: versionCode
-  buildNumber: 1,
+  buildNumber: 11,
   
   // Release date
-  releaseDate: '2026-07-27',
+  releaseDate: '2026-12-05',
   
   // Minimum supported API version (for backend compatibility)
   minApiVersion: 1,
@@ -43,6 +43,13 @@ export function runtimeLabel(): string {
 
 // Changelog for this version
 export const CHANGELOG = {
+  '1.0.1': {
+    date: '2026-12-05',
+    changes: [
+      'SpoonDrop is now published by Lion Lane LLC',
+      'Legal notice and terms updated accordingly',
+    ],
+  },
   '1.0.0': {
     date: '2026-07-27',
     changes: [

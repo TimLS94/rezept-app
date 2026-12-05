@@ -2,7 +2,7 @@
   "expo": {
     "name": "SpoonDrop",
     "slug": "spoondrop",
-    "version": "1.0.0",
+    "version": "1.0.1",
     "runtimeVersion": {
       "policy": "appVersion"
     },
@@ -12,7 +12,6 @@
     "ios": {
       "supportsTablet": false,
       "bundleIdentifier": "com.spoondrop.app",
-      "buildNumber": "2",
       "usesAppleSignIn": true,
       "associatedDomains": [
         "applinks:spoondrop.app"
