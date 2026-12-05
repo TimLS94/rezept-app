@@ -81,6 +81,7 @@
       [
         "expo-share-intent",
         {
+          "iosAppGroupIdentifier": "group.com.spoondrop.shared",
           "iosActivationRules": {
             "NSExtensionActivationSupportsWebURLWithMaxCount": 1,
             "NSExtensionActivationSupportsWebPageWithMaxCount": 1,
