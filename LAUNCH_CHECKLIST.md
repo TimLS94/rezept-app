@@ -50,25 +50,31 @@ This cannot ship over the air — download size lives in the native binary, so i
 needs a new build and a new submission. Not worth a review round on its own;
 fold it into the next one. Measured from the export, not from the .ipa.
 
-### Apple tells RevenueCat nothing about renewals
+### Apple told RevenueCat nothing about refunds — fixed 2026-12-05
 
-Both App Store Server Notification URLs are empty — production and sandbox.
-Seen on the App Information page on 2026-12-05.
+Both App Store Server Notification URLs sat empty, production and sandbox,
+from launch until the day of the transfer.
 
-RevenueCat therefore learns a subscription's state when the app next talks to
-it or when it next polls Apple, not when the event happens. A cancellation
-made in iOS Settings, a failed charge, a refund — each one lands late rather
-than at once. The in-app purchase key means RevenueCat can still ask Apple, so
-nothing is lost forever; it is the timing that is wrong, and the timing is
-what a refund is about.
+RevenueCat is precise about who that hurts, and it is not the subscribers:
+notifications are not required for most subscription updates, but "if you sell
+consumables ... set up App Store Server Notifications so refunds update in
+RevenueCat automatically. Without them, a refund might only appear after the
+Customer opens the app again and purchases sync." SpoonDrop sells
+`recipe_credit_*` as consumables, which is exactly the case named. The
+notifications also gate Refund Control, which is how a refund becomes visible
+at all — and an invisible refund is the first half of the credit bug above.
 
-Nothing has gone wrong yet because nobody has subscribed. The first renewal
-month is when it starts to cost something.
+Nothing had gone wrong, because nobody had bought anything.
 
-The fix is one button: **Apply in App Store Connect** in RevenueCat's app
-configuration writes both URLs itself. Do it in the Lion Lane account after
-the transfer — setting it here first only means checking it again, since
-RevenueCat says to review the notification setup after any transfer.
+**The "Apply in App Store Connect" button did not work.** Pressed once, with
+valid credentials; both fields still read "URL einrichten" afterwards. The URL
+went in by hand from the "Apple Server Notification URL" field in the same
+RevenueCat section, into both fields, as Version 2. The button reports no
+failure — it looks like it worked, and only App Store Connect shows that it
+did not. Check there, not in RevenueCat.
+
+Still unproven: that an event actually arrives. That takes a real purchase;
+RevenueCat's app page then shows a "Last received" timestamp.
 
 ## 🚨 Found during the 2.1(b) rejection — 2026-11-07
 
@@ -240,9 +246,9 @@ Redone afterwards by the recipient:
       `9FW833SUVW`, issuer id `5a7bb058-…` → `9817588c-…`. Both had to change;
       an unchanged issuer id means the key was made in the wrong team. The
       .p8 downloads exactly once.
-- [x] App Store Server Notifications — set via RevenueCat's **Apply in App
-      Store Connect**, closing a gap that had been open since launch. See
-      *Apple tells RevenueCat nothing about renewals* above.
+- [x] App Store Server Notifications — set by hand on 2026-12-05 after the
+      **Apply in App Store Connect** button silently did nothing. See *Apple
+      told RevenueCat nothing about refunds* above.
 - [ ] EAS credentials, since the signing team changes.
 - [ ] Promo codes cannot be generated after a transfer.
 - [x] Governing law now names the State of New York, with an explicit
