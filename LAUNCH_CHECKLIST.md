@@ -245,12 +245,12 @@ Redone afterwards by the recipient:
       *Apple tells RevenueCat nothing about renewals* above.
 - [ ] EAS credentials, since the signing team changes.
 - [ ] Promo codes cannot be generated after a transfer.
-- [ ] **Governing law still says Germany** — `app/terms.tsx:124` and
-      `website/terms.html:51` both read "governed by the laws of Germany".
-      The contracting party is now a New York company selling to US
-      consumers. German law is a choice the parties may make, but it was
-      never chosen here; it is left over from when the provider was a person
-      in Berlin. Worth a lawyer's five minutes before it matters.
+- [x] Governing law now names the State of New York, with an explicit
+      carve-out for consumer rights the customer's own law gives them. German
+      law was never chosen; it was left over from when the provider was a
+      person in Berlin. **Still worth a lawyer's five minutes**: whether New
+      York is the right choice, and whether these terms want a venue or
+      arbitration clause at all — they have neither.
 - [x] Address in `app/terms.tsx`, `app/privacy.tsx` and the website — done,
       and shipped over the air on 2026-12-03. The commit was not enough on its
       own: it landed after Build 8, so installed apps kept showing the Berlin
