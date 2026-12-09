@@ -41,6 +41,51 @@ Deno.serve(async (req) => {
   const periodEnd = e.expiration_at_ms ? new Date(e.expiration_at_ms).toISOString() : null;
   const occurredAt = e.purchased_at_ms ? new Date(e.purchased_at_ms).toISOString() : new Date().toISOString();
 
+  // Classified here rather than further down, because the revenue row below
+  // needs to know what was bought before it can record who earned it. The
+  // reasoning behind classifying by what a product is NOT is in the block
+  // above the entitlement write.
+  const productId: string | null = e.product_id ?? null;
+  const isCreatorSub = !!productId && /^creator_sub_\d{3,4}$/.test(productId);
+  const isRecipeOneOff = !!productId && /^recipe_(credit|unlock)_\d{3}$/.test(productId);
+  const isPlatformProduct = !!productId && !isCreatorSub && !isRecipeOneOff;
+
+  // ── Which creator a membership paid for ──────────────────────────────────
+  //
+  // The tier product (`creator_sub_499`) names a price, not a person. Apple
+  // has no idea which creator was subscribed to, so neither does RevenueCat,
+  // so neither does this webhook. verify-purchase does: the app tells it at
+  // purchase time, and it writes the creator onto the entitlement. Reading it
+  // back is the only place that knowledge still exists when a renewal lands
+  // thirty days later.
+  //
+  // It was simply missing from the insert below, so every membership — the
+  // first purchase and every renewal after it — was recorded with a NULL
+  // creator_id. run_payouts() reads precisely that column: NULL counts as
+  // platform revenue (payout_run.sql, line 69) and a set value is what a
+  // creator directly earned (line 91). Never setting it meant every creator's
+  // direct earnings computed to zero while the money sat in a pool that
+  // pool_share_bps holds at 0%. Nothing failed and no row was missing — the
+  // payout was simply always $0.00.
+  let creatorId: string | null = null;
+  if (isCreatorSub && userId) {
+    const { data: ent } = await supabase
+      .from('entitlements')
+      .select('creator_id')
+      .eq('user_id', userId)
+      .eq('scope', 'creator')
+      .eq('product_id', productId)
+      .not('creator_id', 'is', null)
+      .limit(1)
+      .maybeSingle();
+    creatorId = (ent?.creator_id as string | undefined) ?? null;
+    // Still null means this event overtook verify-purchase — the entitlement
+    // that carries the creator has not been written yet. Left null here on
+    // purpose and backfilled by verify-purchase the moment it does write it,
+    // rather than guessing at a creator and attributing money to the wrong
+    // person. A wrong attribution is worse than a late one.
+  }
+
   // 2. Revenue audit (immutable) — only for money-moving events.
   if (priceCents && priceCents > 0 && userId) {
     await supabase.from('purchase_events').insert({
@@ -51,6 +96,7 @@ Deno.serve(async (req) => {
       price_cents: priceCents,
       net_cents: netCents,
       currency: e.currency ?? 'USD',
+      creator_id: creatorId,
       occurred_at: occurredAt,
       raw: e,
     });
@@ -81,10 +127,8 @@ Deno.serve(async (req) => {
   // The cost is that a product type added later defaults to Premium. That is
   // the safer default of the two (it never denies access someone paid for),
   // but it is a default, so a new kind of product belongs in this block.
-  const productId: string | null = e.product_id ?? null;
-  const isCreatorSub = !!productId && /^creator_sub_\d{3,4}$/.test(productId);
-  const isRecipeOneOff = !!productId && /^recipe_(credit|unlock)_\d{3}$/.test(productId);
-  const isPlatformProduct = !!productId && !isCreatorSub && !isRecipeOneOff;
+  // (productId, isCreatorSub, isRecipeOneOff and isPlatformProduct are worked
+  // out above, before the revenue row — it needs the classification too.)
 
   if (userId && (isPlatformProduct || isCreatorSub)) {
     let status: string | null = null;

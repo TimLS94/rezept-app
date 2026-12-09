@@ -307,6 +307,32 @@ Deno.serve(async (req: Request) => {
     if (existing) await admin.from('entitlements').update(row).eq('id', existing.id);
     else await admin.from('entitlements').insert(row);
 
+    // Close the race with the webhook.
+    //
+    // RevenueCat's INITIAL_PURCHASE event and this call are triggered by the
+    // same tap and run in parallel. When the webhook wins, it writes the
+    // revenue row before the line above exists — and since the creator lives
+    // only on that entitlement, it has nothing to attribute the money to and
+    // correctly leaves creator_id null rather than guessing.
+    //
+    // This is the other half of that decision: the instant the creator IS
+    // known, any unattributed row for this account and product is given its
+    // owner. Scoped to rows that are still null, so a correct attribution is
+    // never overwritten, and to this product, so an older membership to a
+    // different creator is not swept up.
+    //
+    // Sandbox rows are left alone. run_payouts() has no notion of
+    // environment: it sums net_cents for whoever a row names, so attributing
+    // a sandbox membership would compute real money owed for a purchase that
+    // charged nobody. Leaving them null keeps them in the platform pool,
+    // which pool_share_bps holds at 0% — the harmless place for them.
+    await admin.from('purchase_events')
+      .update({ creator_id: creatorId })
+      .eq('user_id', user.id)
+      .eq('product_id', productId)
+      .is('creator_id', null)
+      .neq('raw->>environment', 'SANDBOX');
+
     return json({ ok: true });
   }
 
