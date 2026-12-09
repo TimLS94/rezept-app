@@ -202,6 +202,29 @@ commit;
 -- ── Verify ─────────────────────────────────────────────────────────────────
 --   select public.admin_make_creator('someone@example.com', 'First ten, invited at launch');
 --   select public.admin_list_creators();
--- And the thing that must NOT work, signed in as the admin:
+--
+-- ── How NOT to check that an admin cannot publish ──────────────────────────
+-- Not this, however convincing it looks:
+--
 --   update public.recipes set is_active = true where influencer_id <> auth.uid();
---   -- 0 rows. The policy has no admin clause and this is the point.
+--
+-- The SQL Editor runs as postgres, which bypasses row-level security
+-- entirely, so this tests nothing about the policy. It reports "0 rows" for
+-- an unrelated reason: auth.uid() is NULL outside a request, `x <> NULL` is
+-- NULL rather than true, and the WHERE clause therefore matches nothing. It
+-- would print 0 rows just as cheerfully with every policy on the table
+-- dropped — which is the opposite of a test.
+--
+-- What can be checked here is the policy itself:
+--
+--   select polname, pg_get_expr(polqual, polrelid) as using_expression
+--   from pg_policy
+--   where polrelid = 'public.recipes'::regclass and polcmd = 'w';
+--
+-- It must read `(auth.uid() = influencer_id)` and mention no role. An admin
+-- clause appearing in that expression is the one change that would quietly
+-- turn "we prepare drafts" into "we publish on your behalf".
+--
+-- And the real test is the app: signed in as the admin, open someone else's
+-- recipe and try to set it Live. Nothing happens, because the request
+-- carries a JWT and RLS applies to it.
