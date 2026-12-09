@@ -10,7 +10,7 @@ import {
   Alert,
   ActivityIndicator,
 } from 'react-native';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { DIETARY_TAGS, DietaryTag, Ingredient, Recipe, CUISINES } from '../../data/recipes';
 import NutritionFields from '../../components/NutritionFields';
@@ -39,6 +39,11 @@ type IngredientDraft = { name: string; amount: string; unit: string; category: I
 const emptyIngredient = (): IngredientDraft => ({ name: '', amount: '', unit: '', category: 'other' });
 
 export default function UploadRecipeScreen() {
+  // See the note in creator/import.tsx: drafting for someone else is a route,
+  // not a mode, so it cannot be entered invisibly.
+  const params = useLocalSearchParams<{ for?: string; forName?: string }>();
+  const draftFor = typeof params.for === 'string' && params.for ? params.for : undefined;
+  const draftForName = typeof params.forName === 'string' ? params.forName : '';
   const { role } = useAuth();
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
@@ -150,8 +155,17 @@ export default function UploadRecipeScreen() {
       nutrition,
       cuisines: cuisines.length ? cuisines : undefined,
       equipment: cleanEquipment(equipment).length ? cleanEquipment(equipment) : undefined,
-    });
+    }, draftFor);
     setSaving(false);
+
+    if (!('error' in result) && draftFor) {
+      Alert.alert(
+        'Draft saved',
+        `${draftForName || 'The creator'} can now review it in their Studio, set a price and publish it. It is not visible to anyone else until they do.`,
+        [{ text: 'Done', onPress: () => router.back() }],
+      );
+      return;
+    }
 
     if ('error' in result) {
       if (result.error === 'not-authenticated') {

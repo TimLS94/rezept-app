@@ -333,10 +333,59 @@ export type NewRecipeInput = {
 
 type CreateResult = { id: string } | { error: string };
 
-// Insert a new recipe authored by the signed-in user.
-export async function createRecipe(input: NewRecipeInput): Promise<CreateResult> {
+/**
+ * Insert a new recipe authored by the signed-in user — or, with `forCreator`,
+ * prepare one for someone else to review.
+ *
+ * The two paths are genuinely different operations and only share a shape.
+ * The ordinary one inserts directly and the row is live the moment it lands.
+ * The other goes through admin_draft_for_creator(), which the insert policy
+ * makes necessary (it demands influencer_id = auth.uid(), so an admin cannot
+ * create a recipe owned by anyone else) and which forces the result hidden,
+ * free and unpriced. Nothing on this side decides that: the function takes no
+ * argument that could change it.
+ */
+export async function createRecipe(
+  input: NewRecipeInput,
+  forCreator?: string,
+): Promise<CreateResult> {
   const user = await getCurrentUser();
   if (!user) return { error: 'not-authenticated' };
+
+  const instructions = input.steps.map((text, i) => {
+    const image = input.stepImages?.[i] ?? null;
+    const timer = input.stepTimers?.[i] ?? null;
+    return image || timer ? { text, ...(image ? { image } : {}), ...(timer ? { timer } : {}) } : text;
+  });
+
+  if (forCreator) {
+    const { draftForCreator } = await import('./adminCreators');
+    const res = await draftForCreator(forCreator, {
+      title: input.title,
+      description: input.description,
+      image_url: input.image,
+      prep_time: input.prepTime,
+      cook_time: input.cookTime,
+      servings: input.servings,
+      calories: input.calories,
+      cost: input.cost,
+      difficulty: input.difficulty,
+      tags: input.dietary,
+      ingredients: input.ingredients,
+      instructions,
+      nutrition: input.nutrition,
+      cuisines: input.cuisines,
+      equipment: input.equipment,
+      // isPaid is deliberately not passed. A draft arrives free and the
+      // creator decides what it costs — sending it would be ignored anyway,
+      // which is worse than not sending it, because it would read here as
+      // though the caller had a say.
+    });
+    if ('error' in res) return { error: res.error };
+    // Nothing to invalidate: a draft is invisible to every list this cache
+    // feeds, including the creator's own Discover.
+    return { id: res.id };
+  }
 
   const { data: profile } = await supabase
     .from('profiles')
@@ -362,13 +411,10 @@ export async function createRecipe(input: NewRecipeInput): Promise<CreateResult>
       kid_approved: false,
       tags: input.dietary,
       ingredients: input.ingredients,
-      // Store steps as { text, image?, timer? } when a step has media/timer,
-      // else a plain string (keeps legacy recipes + seed catalogue compatible).
-      instructions: input.steps.map((text, i) => {
-        const image = input.stepImages?.[i] ?? null;
-        const timer = input.stepTimers?.[i] ?? null;
-        return image || timer ? { text, ...(image ? { image } : {}), ...(timer ? { timer } : {}) } : text;
-      }),
+      // Stored as { text, image?, timer? } when a step has media or a timer,
+      // else a plain string (keeps legacy recipes + seed catalogue working).
+      // Built above, so both paths write the same shape.
+      instructions,
       // Undefined rather than null when absent, so the column keeps its
       // default instead of being actively written empty.
       nutrition: input.nutrition ?? undefined,
@@ -443,4 +489,29 @@ export async function setRecipePaid(
   if (error) return { error: error.message };
   invalidateRecipeCache();
   return { ok: true };
+}
+
+/**
+ * Which of a creator's recipes were prepared for them by somebody else.
+ *
+ * Asked as its own query rather than added to RECIPE_LIST_COLUMNS, and that
+ * is the whole point. select on recipes was revoked wholesale and is granted
+ * column by column since, and a query naming an ungranted column fails
+ * ENTIRELY — it takes every other column with it. Putting drafted_by in the
+ * shared column list would blank every recipe list in the app on any database
+ * where admin_creator_tools.sql has not been run yet, which is every database
+ * until somebody runs it.
+ *
+ * On its own it fails on its own: no badges in the Studio, and nothing else
+ * notices. That is the difference between shipping this before the migration
+ * and shipping a dark catalogue.
+ */
+export async function fetchDraftedFor(creatorId: string): Promise<Set<string>> {
+  const { data, error } = await supabase
+    .from('recipes')
+    .select('id, drafted_by')
+    .eq('influencer_id', creatorId)
+    .not('drafted_by', 'is', null);
+  if (error || !data) return new Set();
+  return new Set((data as any[]).map(r => String(r.id)));
 }

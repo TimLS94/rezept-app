@@ -14,7 +14,7 @@ import { router, useFocusEffect } from 'expo-router';
 import { usd } from '../../lib/pricing';
 import { useAuth, canUploadRecipes } from '../../lib/auth';
 import { getCreatorProfile, CreatorProfile, emptyCreatorProfile } from '../../lib/creatorProfile';
-import { fetchRecipesByCreator, setRecipePaid, setRecipeActive } from '../../lib/recipes';
+import { fetchRecipesByCreator, setRecipePaid, setRecipeActive, fetchDraftedFor } from '../../lib/recipes';
 import {
   fetchCreatorEngagement,
   compactCount,
@@ -31,6 +31,12 @@ export default function CreatorStudioScreen() {
   const { user, role } = useAuth();
   const [profile, setProfile] = useState<CreatorProfile>(emptyCreatorProfile);
   const [recipes, setRecipes] = useState<Recipe[]>([]);
+  // Recipes somebody at SpoonDrop prepared for this creator. Shown as a line
+  // on the row, because a recipe that appears in your Studio without you
+  // having uploaded it needs to say where it came from — and because the
+  // promise that we never publish on your behalf is only worth something if
+  // you can see it being kept.
+  const [drafted, setDrafted] = useState<Set<string>>(new Set());
   const [engagement, setEngagement] = useState<CreatorEngagement>({
     totals: EMPTY_ENGAGEMENT,
     perRecipe: {},
@@ -53,6 +59,10 @@ export default function CreatorStudioScreen() {
         if (!active) return;
         if (p) setProfile(p);
         if (r) setRecipes(r);
+        // Separate and failure-tolerant: on a database that has not run
+        // admin_creator_tools.sql this returns empty rather than throwing,
+        // and the Studio simply shows no badges.
+        if (user) setDrafted(await fetchDraftedFor(user.id));
         if (e) setEngagement(e);
       })();
       return () => {
@@ -259,6 +269,13 @@ export default function CreatorStudioScreen() {
                   <Image source={{ uri: r.image }} style={styles.recipeImage} />
                   <View style={styles.recipeBody}>
                     <Text style={styles.recipeTitle} numberOfLines={1}>{r.title}</Text>
+                    {drafted.has(r.id) && (
+                      <Text style={styles.draftedNote}>
+                        {r.isActive === false
+                          ? 'Prepared for you by SpoonDrop · check it, price it, then set it Live'
+                          : 'Prepared for you by SpoonDrop · you published it'}
+                      </Text>
+                    )}
                     <Text style={styles.recipeMeta}>{r.prepTime + r.cookTime} min · {r.calories} cal</Text>
                     {/* Cooks only, same as everywhere else. This screen still
                         listed likes and saves beside them, so the studio and
@@ -375,6 +392,7 @@ const styles = StyleSheet.create({
   recipeTitle: { fontSize: 15, fontWeight: '600', color: '#1A1A1A' },
   totalsLine: { fontSize: 13, color: '#7A7A7A', marginTop: 2, marginBottom: 6 },
   recipeMeta: { fontSize: 12, color: '#888', marginTop: 4 },
+  draftedNote: { fontSize: 11, lineHeight: 15, color: '#9A3412', marginTop: 3 },
   tagRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 6 },
   tag: { backgroundColor: '#FFF5F0', borderRadius: 10, paddingHorizontal: 8, paddingVertical: 3 },
   tagText: { fontSize: 11, color: '#F2701E', fontWeight: '600' },

@@ -17,7 +17,10 @@
 import { useCallback, useState } from 'react';
 import {
   View, Text, StyleSheet, ScrollView, TouchableOpacity, ActivityIndicator, RefreshControl, Alert,
+  TextInput,
 } from 'react-native';
+import { router } from 'expo-router';
+import { makeCreator, listCreators, type AdminCreator } from '../lib/adminCreators';
 import { useFocusEffect } from 'expo-router';
 import { supabase } from '../lib/supabase';
 import {
@@ -45,6 +48,10 @@ export default function AdminScreen() {
   const [deciding, setDeciding] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  // Making the first creators, and preparing recipes for them.
+  const [creators, setCreators] = useState<AdminCreator[]>([]);
+  const [newEmail, setNewEmail] = useState('');
+  const [promoting, setPromoting] = useState(false);
 
   const load = useCallback(async () => {
     // Two function names on purpose. admin_health_v2 is the extended reading;
@@ -82,8 +89,47 @@ export default function AdminScreen() {
     setApps(await listApplications('pending'));
     // The queue the terms put a clock on: 48 hours from the report.
     setReports(await listReports('open'));
+    // Empty until admin_creator_tools.sql has been run, which the section
+    // itself says rather than leaving an unexplained blank.
+    setCreators(await listCreators());
     setLoading(false);
   }, [hours]);
+
+  const promote = async () => {
+    const email = newEmail.trim();
+    if (!email) return;
+    setPromoting(true);
+    const r = await makeCreator(email, 'Invited directly from the dashboard.');
+    setPromoting(false);
+    if ('error' in r) {
+      Alert.alert('Could not do that', r.error);
+      return;
+    }
+    setNewEmail('');
+    setCreators(await listCreators());
+    Alert.alert(
+      r.already ? 'Already a creator' : 'Done',
+      r.already
+        ? `${email} already had the creator role.`
+        : `${email} is a creator now. They get the Studio tab the next time they open the app.`,
+    );
+  };
+
+  /**
+   * Open the import or upload screen with a creator attached.
+   *
+   * Whose recipe it becomes travels in the route, so the screen cannot be in
+   * that mode without saying so. What comes back is a hidden, unpriced draft:
+   * admin_draft_for_creator() forces it, and the update policy on recipes has
+   * no admin clause, so this account cannot publish or price what it just
+   * prepared. Only the creator can.
+   */
+  const draftFor = (c: AdminCreator, how: 'import' | 'upload') => {
+    router.push({
+      pathname: how === 'import' ? '/creator/import' : '/creator/upload',
+      params: { for: c.id, forName: c.name },
+    });
+  };
 
   const decide = (app: PendingApplication, approve: boolean) => {
     Alert.alert(
@@ -238,6 +284,61 @@ export default function AdminScreen() {
                 they would read as revenue, so they sit here instead. */}
             <Stat n={m.creator_follows} l="creator follows (free)" />
           </View>
+
+          <Text style={styles.section}>Creators</Text>
+
+          <View style={styles.promoteBox}>
+            <Text style={styles.promoteLabel}>Make someone a creator</Text>
+            <Text style={styles.promoteHint}>
+              For the ones you approached yourself. They need an account first — this finds it by email.
+            </Text>
+            <View style={styles.promoteRow}>
+              <TextInput
+                style={styles.promoteInput}
+                value={newEmail}
+                onChangeText={setNewEmail}
+                placeholder="their@email.com"
+                placeholderTextColor={COLORS.warmGray}
+                autoCapitalize="none"
+                autoCorrect={false}
+                keyboardType="email-address"
+                editable={!promoting}
+              />
+              <TouchableOpacity
+                style={[styles.promoteBtn, (!newEmail.trim() || promoting) && styles.promoteBtnOff]}
+                onPress={promote}
+                disabled={!newEmail.trim() || promoting}
+              >
+                <Text style={styles.promoteBtnText}>{promoting ? '…' : 'Add'}</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+
+          {creators.length === 0 ? (
+            <Text style={styles.empty}>
+              No creators yet — or admin_creator_tools.sql has not been run.
+            </Text>
+          ) : (
+            creators.map(c => (
+              <View key={c.id} style={styles.appCard}>
+                <Text style={styles.rowTitle}>{c.name}</Text>
+                <Text style={styles.rowMeta}>
+                  {c.email}{c.username ? ` · @${c.username}` : ''}
+                  {c.drafts > 0 ? ` · ${c.drafts} draft${c.drafts === 1 ? '' : 's'} waiting` : ''}
+                </Text>
+                {/* Both say "draft": this account prepares, it never
+                    publishes. The database enforces that, not the label. */}
+                <View style={styles.appActions}>
+                  <TouchableOpacity style={styles.appBtn} onPress={() => draftFor(c, 'import')}>
+                    <Text style={styles.draftText}>Draft from link/video</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity style={styles.appBtn} onPress={() => draftFor(c, 'upload')}>
+                    <Text style={styles.draftText}>Draft by hand</Text>
+                  </TouchableOpacity>
+                </View>
+              </View>
+            ))
+          )}
 
           <Text style={styles.section}>
             Creator applications{apps.length ? ` (${apps.length})` : ''}
@@ -431,6 +532,26 @@ const styles = StyleSheet.create({
     backgroundColor: '#FFF7ED', borderRadius: 10, padding: 10,
     borderWidth: 1, borderColor: '#FDE4CC',
   },
+
+  promoteBox: {
+    backgroundColor: '#FFF', borderRadius: 12, padding: 12, marginBottom: 12,
+    borderWidth: 1, borderColor: '#EFE7DC',
+  },
+  promoteLabel: { fontFamily: FONTS.semibold, fontSize: 14, color: COLORS.navy },
+  promoteHint: { fontSize: 12, color: COLORS.warmGray, lineHeight: 17, marginTop: 3, marginBottom: 9 },
+  promoteRow: { flexDirection: 'row', gap: 8 },
+  promoteInput: {
+    flex: 1, borderWidth: 1, borderColor: '#EFE7DC', borderRadius: 9,
+    paddingHorizontal: 11, paddingVertical: 9, fontSize: 14, color: COLORS.navy,
+    backgroundColor: COLORS.cream,
+  },
+  promoteBtn: {
+    paddingHorizontal: 18, justifyContent: 'center',
+    borderRadius: 9, backgroundColor: COLORS.navy,
+  },
+  promoteBtnOff: { opacity: 0.4 },
+  promoteBtnText: { color: '#FFF', fontWeight: '700', fontSize: 14 },
+  draftText: { fontSize: 13, fontWeight: '600', color: COLORS.navy },
 
   section: { fontFamily: FONTS.semibold, fontSize: 16, color: COLORS.navy, marginTop: 26, marginBottom: 10 },
   sectionFirst: { marginTop: 2 },

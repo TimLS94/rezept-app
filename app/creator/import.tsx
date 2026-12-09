@@ -16,7 +16,7 @@ import {
   Alert,
   ActivityIndicator,
 } from 'react-native';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import * as ImagePicker from 'expo-image-picker';
 import NutritionFields from '../../components/NutritionFields';
 import ChipMultiSelect from '../../components/ChipMultiSelect';
@@ -52,6 +52,13 @@ const numText = (n: number | null | undefined): string => (n ? String(n) : '');
 
 export default function ImportRecipeScreen() {
   const { role } = useAuth();
+  // Set by the admin dashboard when importing on a creator's behalf. Carried
+  // in the URL rather than held in a store, so the screen cannot be in
+  // "drafting for someone" mode without that being visible in the route —
+  // there is no way to arrive here and not know whose recipe this becomes.
+  const params = useLocalSearchParams<{ for?: string; forName?: string }>();
+  const draftFor = typeof params.for === 'string' && params.for ? params.for : undefined;
+  const draftForName = typeof params.forName === 'string' ? params.forName : '';
   const [step, setStep] = useState<Step>('input');
   const [inputMode, setInputMode] = useState<InputMode>('url');
   const [url, setUrl] = useState('');
@@ -270,10 +277,24 @@ export default function ImportRecipeScreen() {
     // A screenshot thumbnail is a device-local file:// URI — upload it to Storage
     // so the recipe keeps a real hosted image. URL imports already have a remote
     // thumbnail; text imports fall back to a stock image.
-    let image = thumbnailUrl || 'https://images.unsplash.com/photo-1495521821757-a1efb6729352?w=800';
+    let image = 'https://images.unsplash.com/photo-1495521821757-a1efb6729352?w=800';
     if (screenshots.length > 0) {
       const hosted = await uploadBase64Image(screenshots[0], 'recipes');
       if (hosted) image = hosted;
+    } else if (thumbnailUrl) {
+      // Copied into our own storage, not hot-linked.
+      //
+      // The thumbnail URL belongs to Instagram or a video host and is a loan,
+      // not an address. Twenty-nine recipes already in the catalogue point at
+      // Instagram URLs that have since expired, and because only the final
+      // URL was ever stored there is nothing left to re-fetch — the only
+      // remedy on offer is re-importing or a new photo. uploadImageFromUrl
+      // has existed the whole time; this path simply never called it.
+      //
+      // If the copy fails the original is still better than a stock photo,
+      // so it is kept — a picture that works today beats one that never did.
+      const hosted = await uploadImageFromUrl(thumbnailUrl, 'recipes');
+      image = hosted || thumbnailUrl;
     }
 
     const result = await createRecipe({
@@ -298,11 +319,22 @@ export default function ImportRecipeScreen() {
       nutrition: recipe.nutrition,
       cuisines: recipe.cuisines ?? undefined,
       equipment: cleanEquipment(recipe.equipment),
-    });
+    }, draftFor);
 
     if ('error' in result) {
       Alert.alert('Error', result.error);
       setStep('review');
+      return;
+    }
+
+    if (draftFor) {
+      // Deliberately a different ending. "Live" would be a lie, and the
+      // person who imported it is the one person who cannot publish it.
+      Alert.alert(
+        'Draft saved',
+        `${draftForName || 'The creator'} can now review it in their Studio, set a price and publish it. It is not visible to anyone else until they do.`,
+        [{ text: 'Done', onPress: () => router.back() }],
+      );
       return;
     }
 
