@@ -16,3 +16,25 @@ major_version = 15
 [studio]
 enabled = true
 port = 54323
+
+# ── Functions ───────────────────────────────────────────────────────────────
+# revenuecat-webhook is called by RevenueCat, not by the app, and it carries
+# its own shared secret in the Authorization header:
+#
+#   Authorization: Bearer <REVENUECAT_WEBHOOK_SECRET>
+#
+# That is not a Supabase JWT. With verify_jwt on, the gateway rejects the
+# request with 401 before the function ever runs — so purchases stop writing
+# entitlements and revenue, silently, and the first sign of it is a paying
+# customer who did not get what they paid for.
+#
+# It is off today (the webhook demonstrably works), but a deploy that does not
+# say so can switch it back on. Recorded here rather than remembered as a
+# command-line flag, because the flag has to be typed correctly every single
+# time and this file only has to be right once.
+[functions.revenuecat-webhook]
+verify_jwt = false
+
+# ai-gateway and verify-purchase are the opposite case: the app calls them
+# with the signed-in user's JWT and both resolve that user themselves, so the
+# default (verification on) is what they want.
