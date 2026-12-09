@@ -47,7 +47,21 @@ export default function AdminScreen() {
   const [loading, setLoading] = useState(true);
 
   const load = useCallback(async () => {
-    const { data: d, error: e } = await supabase.rpc('admin_health', { p_hours: hours });
+    // Two function names on purpose. admin_health_v2 is the extended reading;
+    // admin_health is what every database had before it. Asking for the new
+    // one and falling back keeps the migration additive — the old function is
+    // never replaced, so a database that has not run monitoring_v2.sql still
+    // renders this screen, and running it needs no coordination with a
+    // release. The missing fields show as — rather than as zero.
+    let d: any; let e: any;
+    ({ data: d, error: e } = await supabase.rpc('admin_health_v2', { p_hours: hours }));
+    // Falls back on ANY error from v2, not just "no such function". If the
+    // new reading is broken for a reason nobody foresaw, this screen shows
+    // the old numbers instead of a stack trace — a monitoring tool that goes
+    // dark when something is wrong is the one you needed most that day.
+    if (e) {
+      ({ data: d, error: e } = await supabase.rpc('admin_health', { p_hours: hours }));
+    }
     if (e) {
       // Names the two things it can be, because they have different fixes.
       setError(
@@ -130,6 +144,11 @@ export default function AdminScreen() {
   const money = (c: number) => `$${((c ?? 0) / 100).toFixed(2)}`;
   const u = data?.usage ?? {};
   const m = data?.money ?? {};
+  // Which cards move with the 24h/3d/7d/30d switch and which are standing
+  // totals was the most confusing thing about the first edition — "premium
+  // active" looked like a figure for the last day and never was. Every
+  // windowed card now carries the window in its own label.
+  const win = RANGES.find(r => r.hours === hours)?.label ?? `${hours}h`;
 
   return (
     <View style={styles.container}>
@@ -165,15 +184,59 @@ export default function AdminScreen() {
           contentContainerStyle={styles.body}
           refreshControl={<RefreshControl refreshing={false} onRefresh={load} tintColor={COLORS.orange} />}
         >
+          <Text style={[styles.section, styles.sectionFirst]}>People</Text>
           <View style={styles.cards}>
-            <Stat n={u.total_users} l="users" />
-            <Stat n={u.signups} l="new sign-ups" />
+            <Stat n={u.total_users} l="users, all time" />
+            <Stat n={u.signups} l={`new sign-ups · ${win}`} />
+            <Stat n={u.logins} l={`signed in · ${win}`} />
+            <Stat n={u.creators} l="creators" />
+          </View>
+
+          <Text style={styles.section}>Paying</Text>
+          <View style={styles.cards}>
+            {/* Paid and comped are deliberately two cards. One number for
+                both was how 13 free test grants came to look like 13
+                customers. */}
+            <Stat n={m.premium_paid} l="premium — paid" />
+            <Stat n={m.premium_comped} l="premium — free" tone={m.premium_comped ? 'warn' : undefined} />
+            <Stat n={m.creator_subs_paid} l="creator subs — paid" />
+            <Stat n={m.recipes_bought_total} l="recipes bought, all time" />
+          </View>
+
+          {m.premium_stale ? (
+            <Text style={styles.note}>
+              {m.premium_stale} premium {m.premium_stale === 1 ? 'row has' : 'rows have'} an end date in the
+              past and still read active. Nothing sweeps that column: a row is only corrected the next time
+              that one person opens the app. They are left out of the counts above.
+            </Text>
+          ) : null}
+
+          <Text style={styles.section}>Cash · {win}</Text>
+          <View style={styles.cards}>
+            <Stat n={money(m.gross_cents)} l="gross taken" />
+            <Stat n={money(m.net_cents)} l="net, after store fee" />
+            <Stat n={m.purchases} l="purchases" />
+            <Stat n={m.refunds} l="refunds" tone={m.refunds ? 'warn' : undefined} />
+            <Stat n={m.recipes_bought} l="recipes bought" />
+            <Stat n={money(m.recipes_bought_cents)} l="from recipe sales" />
+            <Stat n={m.payouts_pending} l="payouts pending" />
+            {/* Not money. Kept visible because its absence during an App
+                Review is as informative as its presence. */}
+            <Stat n={m.sandbox_events} l="sandbox events (no money)" tone={m.sandbox_events ? 'warn' : undefined} />
+            {/* Rows our own server wrote without recording an environment.
+                Neither counted as takings nor thrown away. */}
+            <Stat n={money(m.unverified_cents)} l="unverified, env unknown" tone={m.unverified_events ? 'warn' : undefined} />
+          </View>
+
+          <Text style={styles.section}>Activity · {win}</Text>
+          <View style={styles.cards}>
             <Stat n={u.cooks} l="meals cooked" />
+            <Stat n={u.recipes_saved} l="recipes saved" />
             <Stat n={u.imports} l="imports" />
             <Stat n={u.fridge_scans} l="fridge scans" />
-            <Stat n={m.active_premium} l="premium active" />
-            <Stat n={money(m.gross_cents)} l="gross taken" />
-            <Stat n={m.payouts_pending} l="payouts pending" />
+            {/* Follows are free and client-writable. Next to the paid cards
+                they would read as revenue, so they sit here instead. */}
+            <Stat n={m.creator_follows} l="creator follows (free)" />
           </View>
 
           <Text style={styles.section}>
@@ -307,10 +370,24 @@ export default function AdminScreen() {
   );
 }
 
-function Stat({ n, l }: { n: unknown; l: string }) {
+function Stat({ n, l, tone }: { n: unknown; l: string; tone?: 'warn' }) {
+  // A missing field is not a zero. The first edition rendered `n ?? 0`, so a
+  // database without recipe_purchases reported "0 recipes bought" — which
+  // reads as a measurement when it is the absence of one. An em dash cannot
+  // be mistaken for a number, and it is the signal that monitoring_v2.sql
+  // has not been run yet.
+  const missing = n === null || n === undefined;
   return (
     <View style={styles.card}>
-      <Text style={styles.cardN}>{String(n ?? 0)}</Text>
+      <Text
+        style={[
+          styles.cardN,
+          missing && styles.cardNMissing,
+          tone === 'warn' && !missing && styles.cardNWarn,
+        ]}
+      >
+        {missing ? '—' : String(n)}
+      </Text>
       <Text style={styles.cardL}>{l}</Text>
     </View>
   );
@@ -346,9 +423,17 @@ const styles = StyleSheet.create({
     padding: 14, borderWidth: 1, borderColor: '#EFE7DC',
   },
   cardN: { fontSize: 22, fontWeight: '800', color: COLORS.navy },
+  cardNMissing: { color: '#C9BFB2' },
+  cardNWarn: { color: '#C2410C' },
   cardL: { fontSize: 12, color: COLORS.warmGray, marginTop: 2 },
+  note: {
+    fontSize: 12, color: COLORS.warmGray, lineHeight: 18, marginTop: 10,
+    backgroundColor: '#FFF7ED', borderRadius: 10, padding: 10,
+    borderWidth: 1, borderColor: '#FDE4CC',
+  },
 
   section: { fontFamily: FONTS.semibold, fontSize: 16, color: COLORS.navy, marginTop: 26, marginBottom: 10 },
+  sectionFirst: { marginTop: 2 },
   empty: { fontSize: 13, color: COLORS.warmGray, lineHeight: 19 },
   row: {
     flexDirection: 'row', alignItems: 'center', gap: 12,

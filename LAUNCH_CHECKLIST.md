@@ -6,7 +6,93 @@ Status verified against the live project on 2026-08-06.
 
 ---
 
+## 📊 What the numbers actually were — measured 2026-12-09
+
+The dashboard read "13 premium active" and "$7.98 gross taken". Both were
+true and neither meant what it looked like. Written down because every figure
+below cost a query to establish, and the next person to look at that screen
+should not have to establish them again.
+
+**One real paying customer.** `info@timeoutsociety.com` signed up on
+2026-12-08 at 16:05 and bought twice within five minutes: `creator_sub_499`
+at $4.99 and `spoondrop_premium_monthly` at $2.99. That is the $7.98, and it
+is the only production money in the database. Both events carry a Supabase
+user id as their only RevenueCat alias — no `$RCAnonymousID` — so the person
+was signed in when they bought.
+
+**The other $211 is not money.** `purchase_events` held 43 sandbox rows,
+including 34 RENEWALs worth $181.22: a sandbox month lasts minutes, so a
+single test subscription renews daily and compounds. `revenuecat-webhook`
+never looks at `environment`, so they sit in the same table as real takings.
+A further 6 rows ($7.94, all 2026-11-08, five of them from the test account
+`schaefert61@gmail.com`) carry no environment at all, because
+`verify-purchase` and `buy_recipe()` write `RECIPE_PURCHASE` directly and
+store no webhook payload.
+
+**The 13 were three different things:** 1 paying, 3 creators comped by
+`creator_premium_and_instagram_cap.sql` (`store = 'creator'`), and 9 expired
+rows still marked `active`. Nothing sweeps that column — `sync-entitlements`
+expires a row only for the one account it is running for, when that account
+next opens the app.
+
+`supabase/monitoring_v2.sql` reports all of this separately now. Run against
+production 2026-12-09.
+
+### Sign in with Apple after the transfer — deliberately not migrated
+
+Seven accounts use Sign in with Apple. Five were created on 2026-12-08, after
+the transfer to Lion Lane LLC was accepted on 2026-12-05, and are unaffected.
+Two predate it: `ykdf9y5rnk@privaterelay.appleid.com` (2026-11-07) and
+`4rzcb9whwf@privaterelay.appleid.com` (2026-11-08).
+
+Both were created **before the app was public** — release was 2026-11-15 — so
+neither can belong to a member of the public, and `4rzcb9whwf` is the account
+that tested a $0.99 recipe purchase in the same pre-launch session as the
+test-account purchases above.
+
+The transfer identifiers Apple issues under `scope=user.migration` stop being
+available roughly **2026-02-03**, 60 days after acceptance. Letting that lapse
+is the decision, not an oversight. If a pre-2026-12-05 Apple account ever does
+turn out to be a real person, they cannot be recovered after that date — they
+will silently get a second account on next sign-in.
+
+### `ALLOW_SANDBOX_PURCHASES` is on
+
+43 sandbox events in the production table say so. That is correct while a
+build is in review and wrong the rest of the time — see the existing entry
+further down, which has always said the obvious order is the wrong one.
+
+---
+
 ## 🔭 Known gap — for 1.1
+
+### Creator subscriptions pay the creator nothing
+
+`revenuecat-webhook` inserts into `purchase_events` without `creator_id`
+([index.ts:46](supabase/functions/revenuecat-webhook/index.ts#L46)) — the
+column is simply absent from the insert, so it is NULL on every subscription
+event.
+
+`run_payouts()` reads that column to decide who earned what: rows with
+`creator_id is null` become platform-pool revenue (line 69), and a creator's
+direct earnings come from rows where it is set (line 91). With it never set,
+**every creator membership is counted as platform revenue**, and
+`pool_share_bps = 0` means the pool is not distributed. The creator is
+calculated as owed $0.00 and `payouts_pending` stays at 0 — not because
+nothing is owed, but because nothing was attributed.
+
+Live consequence: the $4.99 membership bought on 2026-12-08 should pay its
+creator $3.18/month ($4.99 less Apple's 15%, less the platform's 25%). It
+will pay $0.00.
+
+Single-recipe sales are **not** affected: `verify-purchase`
+([index.ts:262](supabase/functions/verify-purchase/index.ts#L262)) and
+`buy_recipe()` ([creator_pricing.sql:191](supabase/creator_pricing.sql#L191))
+both set `creator_id` correctly. The gap is the webhook path only.
+
+→ Fix: resolve the creator from the `creator_sub_*` product and write
+  `creator_id` on insert; backfill the existing row before the next
+  `run_payouts()` closes a month around it.
 
 ### A refunded recipe credit blocks the next purchase at that tier
 
@@ -318,16 +404,25 @@ Redone afterwards by the recipient:
 
 ### Security — must not ship as-is
 
-- [ ] **Purchase grants are self-serve.** `grant_platform_entitlement`,
-      `grant_recipe_purchase` and `grant_creator_entitlement` are SECURITY
-      DEFINER, executable by any authenticated user, and verify no receipt.
-      One RPC call with the anon key from the app bundle = free Premium, a free
-      paid recipe, or a free membership. This defeats the entire paywall.
-      → Move the grants into `supabase/functions/revenuecat-webhook` (service
-        role, signed store event), then run the three `revoke execute`
-        statements at the bottom of `supabase/harden_profiles.sql`.
-      → Removes the debug unlock in Settings and the dev unlock in the paywall.
-        Both are already `__DEV__`-only, so they never shipped anyway.
+- [x] **Purchase grants are self-serve — closed, verified 2026-12-09.**
+      `grant_platform_entitlement`, `grant_recipe_purchase` and
+      `grant_creator_entitlement` were SECURITY DEFINER, executable by any
+      authenticated user, and verified no receipt. One RPC call with the anon
+      key from the app bundle = free Premium, a free paid recipe, or a free
+      membership.
+      → Fixed by `supabase/revoke_self_grants.sql`. Whether that file had ever
+        been run against production was unknown for weeks; it has now been
+        checked directly rather than assumed:
+
+            select has_function_privilege('authenticated',
+              'public.grant_platform_entitlement(text,int)', 'execute');
+            -- false
+
+      → Entitlements are now written only by the service role, through
+        `verify-purchase` and `revenuecat-webhook`.
+      → Worth re-running that one-line check after any schema rebuild:
+        `reset_and_rebuild.sql` recreates the functions with default grants,
+        and the revoke is a separate file that is easy to forget.
 
 - [ ] **AI keys ship inside the app.** `EXPO_PUBLIC_GEMINI_API_KEY` and
       `EXPO_PUBLIC_GROQ_API_KEY` are in the bundle (5 usages across
