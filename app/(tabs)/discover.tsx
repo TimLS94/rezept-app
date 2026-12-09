@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Avatar from '../../components/Avatar';
 import { fetchCookCounts } from '../../lib/engagement';
 import EngagementRow from '../../components/EngagementRow';
@@ -16,7 +16,7 @@ import {
   ActivityIndicator,
 } from 'react-native';
 import { Image } from 'expo-image';
-import { router } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
 import {
   RECIPES,
   Recipe,
@@ -32,8 +32,13 @@ import { useAuth } from '../../lib/auth';
 import { HEADER_TOP } from '../../lib/layout';
 import { caloriesLabel } from '../../lib/nutrition';
 
-const { width } = Dimensions.get('window');
+const { width, height } = Dimensions.get('window');
 const SWIPE_THRESHOLD = width * 0.25;
+
+// Where the liked card takes off from. The deck sits centred in the space
+// under the filter row, and a 320ms flight does not need the exact pixel —
+// what has to be right is the destination, and that one is measured.
+const FLIGHT_FROM = { x: width / 2, y: height * 0.42 };
 
 export default function DiscoverScreen() {
   // Cook counts for the tiles, in one call rather than one per card.
@@ -186,6 +191,10 @@ export default function DiscoverScreen() {
     const recipe = deckRef.current[0];
     if (!recipe) return;
     const x = direction === 'like' ? width * 1.5 : -width * 1.5;
+    // Launched with the card, not after it. Waiting for the card to finish
+    // leaving would read as two separate events; overlapping them is what
+    // makes it one movement that ends in the heart.
+    if (direction === 'like') flyToHeart(recipe.image);
     Animated.timing(position, {
       toValue: { x, y: 0 },
       duration: 220,
@@ -227,22 +236,91 @@ export default function DiscoverScreen() {
   // the rotation and the LIKE/SKIP overlays come along by themselves — it
   // looks like the start of a real swipe rather than a decoration.
   //
-  // Once per mount, not per card. Discover is a tab and stays mounted, so this
-  // is effectively once per app launch: enough to teach the gesture, rare
-  // enough not to become a tic on every recipe.
-  const nudged = useRef(false);
-  useEffect(() => {
-    if (nudged.current || isGuest) return;
-    nudged.current = true;
-    const t = setTimeout(() => {
+  // Every time Discover is opened, not once per app launch.
+  //
+  // It used to sit behind a `nudged` ref that was set on first run. Discover
+  // is a tab, so it mounts once and stays mounted — the guard meant the hint
+  // played on the first launch of the day and never again, however often you
+  // came back to the screen. useFocusEffect is what "opened the screen"
+  // actually means for a tab.
+  //
+  // It also waits for a card. The old version fired 700ms after mount whether
+  // or not the deck had loaded, so on a cold start it animated an empty space
+  // and taught nobody anything.
+  const fingerOpacity = useRef(new Animated.Value(0)).current;
+  const deckReady = deck.length > 0;
+
+  useFocusEffect(
+    useCallback(() => {
+      if (isGuest || !deckReady) return;
+      let cancelled = false;
+      const t = setTimeout(() => {
+        if (cancelled) return;
+        // The finger rides the same `position` value the card does, so the
+        // two can never drift apart — it fades in before the move and out
+        // after it, which is the only part that is its own animation.
+        //
+        // Both JS-driven, deliberately. `position` cannot go native (the deck
+        // reads its value during the gesture), and one view may not mix a
+        // native-driven opacity with a JS-driven transform — the node gets
+        // handed to the native driver and the JS side then throws on it.
+        Animated.sequence([
+          Animated.timing(fingerOpacity, { toValue: 1, duration: 160, useNativeDriver: false }),
+          Animated.delay(60),
+        ]).start();
+        Animated.sequence([
+          Animated.timing(position, { toValue: { x: 46, y: 0 }, duration: 420, easing: Easing.out(Easing.cubic), useNativeDriver: false }),
+          Animated.timing(position, { toValue: { x: -34, y: 0 }, duration: 380, easing: Easing.inOut(Easing.cubic), useNativeDriver: false }),
+          Animated.spring(position, { toValue: { x: 0, y: 0 }, friction: 5, useNativeDriver: false }),
+        ]).start(() => {
+          Animated.timing(fingerOpacity, { toValue: 0, duration: 220, useNativeDriver: false }).start();
+        });
+      }, 450);
+      return () => {
+        cancelled = true;
+        clearTimeout(t);
+        // Leaving mid-hint must not strand the card off-centre or the finger
+        // on screen: the next card would start crooked.
+        fingerOpacity.setValue(0);
+        position.setValue({ x: 0, y: 0 });
+      };
+    }, [isGuest, deckReady]),
+  );
+
+  // ── The liked card flying into the heart ─────────────────────────────────
+  //
+  // The badge at the top right already exists and already counts. What was
+  // missing is the line between the two: a right-swipe saved the recipe and
+  // the number changed, with nothing connecting the gesture to the place it
+  // went. The destination is measured from the badge itself rather than
+  // guessed, so it stays right when the header changes.
+  const [heartBox, setHeartBox] = useState<{ x: number; y: number; width: number; height: number } | null>(null);
+  const [flyingImage, setFlyingImage] = useState<string | null>(null);
+  const flight = useRef(new Animated.Value(0)).current;
+  const heartPulse = useRef(new Animated.Value(1)).current;
+
+  const flyToHeart = (image?: string) => {
+    if (!image || !heartBox) return;
+    setFlyingImage(image);
+    flight.setValue(0);
+    Animated.timing(flight, {
+      toValue: 1,
+      duration: 320,
+      easing: Easing.in(Easing.cubic), // gathers speed as it arrives
+      useNativeDriver: true,
+    }).start(() => {
+      setFlyingImage(null);
       Animated.sequence([
-        Animated.timing(position, { toValue: { x: 46, y: 0 }, duration: 420, easing: Easing.out(Easing.cubic), useNativeDriver: false }),
-        Animated.timing(position, { toValue: { x: -34, y: 0 }, duration: 380, easing: Easing.inOut(Easing.cubic), useNativeDriver: false }),
-        Animated.spring(position, { toValue: { x: 0, y: 0 }, friction: 5, useNativeDriver: false }),
+        Animated.spring(heartPulse, { toValue: 1.35, friction: 3, useNativeDriver: true }),
+        Animated.spring(heartPulse, { toValue: 1, friction: 4, useNativeDriver: true }),
       ]).start();
-    }, 700); // let the first card finish appearing before it moves
-    return () => clearTimeout(t);
-  }, [isGuest]);
+    });
+  };
+
+  const heartTarget = {
+    x: (heartBox?.x ?? width - 80) + (heartBox?.width ?? 60) / 2,
+    y: (heartBox?.y ?? HEADER_TOP) + (heartBox?.height ?? 30) / 2,
+  };
 
   const rotate = position.x.interpolate({
     inputRange: [-width / 2, 0, width / 2],
@@ -277,8 +355,17 @@ export default function DiscoverScreen() {
       <View style={styles.header}>
         <View style={styles.backButton} />
         <Text style={styles.headerTitle}>Discover</Text>
-        <TouchableOpacity style={styles.likedBadge} onPress={() => router.push('/favorites')}>
-          <Text style={styles.likedBadgeText}>❤️ {favorites.length}</Text>
+        <TouchableOpacity
+          style={styles.likedBadge}
+          onPress={() => router.push('/favorites')}
+          // Measured rather than assumed: this is where a liked card flies to,
+          // and onLayout on a direct child of the header reports coordinates
+          // in the same space the flying view is positioned in.
+          onLayout={e => setHeartBox(e.nativeEvent.layout)}
+        >
+          <Animated.Text style={[styles.likedBadgeText, { transform: [{ scale: heartPulse }] }]}>
+            ❤️ {favorites.length}
+          </Animated.Text>
         </TouchableOpacity>
       </View>
 
@@ -482,12 +569,78 @@ export default function DiscoverScreen() {
           </TouchableOpacity>
         </View>
       )}
+
+      {/* The hint finger. pointerEvents none throughout: it is a drawing of a
+          gesture, and it must never eat the real one it is teaching. */}
+      {!deckDone && deck.length > 0 && (
+        <Animated.View
+          pointerEvents="none"
+          style={[
+            styles.hintFinger,
+            { opacity: fingerOpacity, transform: [{ translateX: position.x }] },
+          ]}
+        >
+          <Text style={styles.hintFingerIcon}>👆</Text>
+          <Text style={styles.hintFingerText}>Swipe ❤ or ✕</Text>
+        </Animated.View>
+      )}
+
+      {/* The liked card on its way to the badge. Rendered last so it passes
+          over everything, and unmounted the moment it lands. */}
+      {flyingImage && (
+        <Animated.View
+          pointerEvents="none"
+          style={[
+            styles.flyer,
+            {
+              opacity: flight.interpolate({ inputRange: [0, 0.75, 1], outputRange: [0.95, 0.9, 0] }),
+              transform: [
+                { translateX: flight.interpolate({ inputRange: [0, 1], outputRange: [FLIGHT_FROM.x - 44, heartTarget.x - 44] }) },
+                { translateY: flight.interpolate({ inputRange: [0, 1], outputRange: [FLIGHT_FROM.y - 44, heartTarget.y - 44] }) },
+                { scale: flight.interpolate({ inputRange: [0, 1], outputRange: [1, 0.18] }) },
+                { rotate: flight.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '14deg'] }) },
+              ],
+            },
+          ]}
+        >
+          <Image source={{ uri: flyingImage }} style={styles.flyerImage} contentFit="cover" />
+        </Animated.View>
+      )}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#0E1A2B' },
+
+  // Sits low over the card, where a thumb actually is, rather than over the
+  // photo it is asking you to judge.
+  hintFinger: {
+    position: 'absolute',
+    alignSelf: 'center',
+    bottom: height * 0.22,
+    alignItems: 'center',
+    gap: 2,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: 999,
+    backgroundColor: 'rgba(14, 26, 43, 0.72)',
+  },
+  hintFingerIcon: { fontSize: 26 },
+  hintFingerText: { fontSize: 11, color: '#FFFFFF', fontWeight: '700', letterSpacing: 0.3 },
+
+  flyer: {
+    position: 'absolute',
+    left: 0,
+    top: 0,
+    width: 88,
+    height: 88,
+    borderRadius: 20,
+    overflow: 'hidden',
+    borderWidth: 2,
+    borderColor: '#FFFFFF',
+  },
+  flyerImage: { width: '100%', height: '100%' },
   header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 20, paddingTop: HEADER_TOP, paddingBottom: 12 },
   backButton: { width: 70 },
   backText: { fontSize: 16, color: '#F2701E', fontWeight: '600' },

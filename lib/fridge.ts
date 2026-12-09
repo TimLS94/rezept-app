@@ -43,11 +43,32 @@ export async function recordFridgeScan(itemCount: number): Promise<FridgeQuota &
 // load anyway so they follow the current recipe catalogue.
 const SCAN_KEY = 'fridge_scan_v1';
 
-export type SavedScan = { items: string[]; at: number };
+/**
+ * A recipe the model made up from what the scan found.
+ *
+ * Kept apart from `Recipe` in the type system, not merged into it, because
+ * everything in `Recipe` was written or imported by a person and this was not.
+ * The moment the two share a type, a screen somewhere renders one as the
+ * other and the "nobody checked this" notice is lost.
+ */
+export type AiRecipe = {
+  title: string;
+  minutes: number;
+  uses: string[];
+  missing: string[];
+  ingredients: string[];
+  steps: string[];
+};
 
-export async function saveScan(items: string[]): Promise<void> {
+// Suggestions ride along with the scan that produced them. Switching between
+// the three sources must not cost an AI call — the ingredients have not
+// changed, so neither have the suggestions, and re-asking would spend money
+// to receive a slightly different answer to the same question.
+export type SavedScan = { items: string[]; at: number; suggestions?: AiRecipe[] };
+
+export async function saveScan(items: string[], suggestions?: AiRecipe[]): Promise<void> {
   try {
-    await AsyncStorage.setItem(SCAN_KEY, JSON.stringify({ items, at: Date.now() }));
+    await AsyncStorage.setItem(SCAN_KEY, JSON.stringify({ items, at: Date.now(), suggestions }));
   } catch {
     // best-effort: a scan that fails to persist is still usable right now
   }
@@ -261,4 +282,75 @@ export async function detectFridgeItems(imagesBase64: string[]): Promise<FridgeS
     };
   }
   return { success: true, items };
+}
+
+// ── Recipes invented from the scan ─────────────────────────────────────────
+//
+// The third source on the fridge screen. The other two search things people
+// wrote; this one asks a model to invent three dishes from the ingredient
+// list. It is the only source whose output nobody has ever read, which is why
+// the screen labels it and why nothing here is written to the database.
+
+export type SuggestResult =
+  | { success: true; recipes: AiRecipe[] }
+  | { success: false; error: string };
+
+/** The model is asked for bare JSON and usually complies. Usually is not always. */
+function parseRecipes(text: string): AiRecipe[] {
+  const cleaned = String(text ?? '')
+    .replace(/^\s*```(?:json)?/i, '')
+    .replace(/```\s*$/, '')
+    .trim();
+  // Fall back to the outermost array in the string: a model that adds a
+  // sentence of preamble should not cost the user their scan.
+  const start = cleaned.indexOf('[');
+  const end = cleaned.lastIndexOf(']');
+  if (start === -1 || end <= start) return [];
+
+  let raw: unknown;
+  try {
+    raw = JSON.parse(cleaned.slice(start, end + 1));
+  } catch {
+    return [];
+  }
+  if (!Array.isArray(raw)) return [];
+
+  const strings = (v: unknown): string[] =>
+    Array.isArray(v) ? v.map(x => String(x).trim()).filter(Boolean) : [];
+
+  return raw
+    .map((r: any): AiRecipe => ({
+      title: String(r?.title ?? '').trim(),
+      // A model that writes "about 25" rather than 25 should not produce NaN
+      // on screen; an unreadable time is better left absent than invented.
+      minutes: Number.isFinite(Number(r?.minutes)) ? Math.max(0, Math.round(Number(r.minutes))) : 0,
+      uses: strings(r?.uses),
+      missing: strings(r?.missing),
+      ingredients: strings(r?.ingredients),
+      steps: strings(r?.steps),
+    }))
+    // A suggestion without a name or without steps is not cookable, and
+    // rendering it would only ask the user to work out what went wrong.
+    .filter(r => r.title && r.steps.length > 0)
+    .slice(0, 3);
+}
+
+export async function suggestRecipes(items: string[]): Promise<SuggestResult> {
+  const clean = dedupe(items.map(i => i.trim()).filter(Boolean));
+  if (clean.length === 0) return { success: false, error: 'no-items' };
+
+  const res = await callGateway<GeminiReply>('fridge-recipes', { items: clean });
+  if (!res.ok) {
+    if (isQuotaError(res.error)) return { success: false, error: 'quota-exceeded' };
+    return { success: false, error: res.error || 'gemini-failed' };
+  }
+
+  const recipes = parseRecipes(res.data.text ?? '');
+  if (!recipes.length) {
+    return {
+      success: false,
+      error: res.data.finishReason === 'MAX_TOKENS' ? 'response-truncated' : 'nothing-found',
+    };
+  }
+  return { success: true, recipes };
 }

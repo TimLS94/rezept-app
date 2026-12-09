@@ -256,6 +256,80 @@ export async function getPremiumPriceString(): Promise<string | null> {
   return pkg?.product?.priceString ?? null;
 }
 
+/**
+ * An introductory offer, as the store describes it and for this account only.
+ *
+ * Two separate facts, and conflating them is how an app promises a free trial
+ * it cannot deliver. `product.introPrice` says the OFFER exists — it is a
+ * property of the product and identical for everyone. Whether THIS Apple
+ * Account may still redeem it is a different question, because an offer can
+ * be used once per subscription group and an existing or lapsed subscriber has
+ * often used it already.
+ *
+ * So eligibility is asked for separately, and anything other than a clear yes
+ * is treated as no. Failing closed costs an eligible newcomer a badge; failing
+ * open shows "3 months free" to someone the store will charge immediately.
+ */
+export type IntroOffer = {
+  /** The store confirmed this account can redeem it. Never assumed. */
+  eligible: boolean;
+  /** A free trial rather than a discounted first period. */
+  free: boolean;
+  /** "3 months", built from the store's own period rather than typed here. */
+  duration: string;
+  /** What the introductory period itself costs, as the store writes it. */
+  priceString: string;
+};
+
+/** "3 months" / "1 week", from periodUnit + periodNumberOfUnits × cycles. */
+function introDuration(intro: any): string {
+  const units = Number(intro?.periodNumberOfUnits ?? 0);
+  const cycles = Math.max(1, Number(intro?.cycles ?? 1));
+  const total = units * cycles;
+  const unit = String(intro?.periodUnit ?? '').toLowerCase();
+  if (!total || !unit) return '';
+  return `${total} ${total === 1 ? unit : `${unit}s`}`;
+}
+
+export async function getPremiumIntroOffers(): Promise<Partial<Record<PremiumPlan, IntroOffer>>> {
+  const P = loadSDK();
+  if (!P || !(await ensureConfigured())) return {};
+  try {
+    const { monthly, annual } = await getPremiumPackages();
+    const byPlan: Array<[PremiumPlan, any]> = [['monthly', monthly], ['annual', annual]];
+
+    const ids = byPlan
+      .filter(([, pkg]) => pkg?.product?.introPrice && pkg?.product?.identifier)
+      .map(([, pkg]) => String(pkg.product.identifier));
+    if (ids.length === 0) return {};
+
+    // Rejects if configure() has not run or the store cannot answer. Either
+    // way we end up in the catch and advertise nothing.
+    const eligibility: any = await P.checkTrialOrIntroductoryPriceEligibility(ids);
+
+    const out: Partial<Record<PremiumPlan, IntroOffer>> = {};
+    for (const [planKey, pkg] of byPlan) {
+      const intro = pkg?.product?.introPrice;
+      const id = pkg?.product?.identifier;
+      if (!intro || !id) continue;
+      const duration = introDuration(intro);
+      if (!duration) continue;
+      out[planKey] = {
+        // 2 is INTRO_ELIGIBILITY_STATUS_ELIGIBLE. Compared as a number rather
+        // than imported as an enum so a type-only import cannot drag the
+        // native module into a build that does not have it.
+        eligible: Number(eligibility?.[id]?.status) === 2,
+        free: Number(intro?.price ?? -1) === 0,
+        duration,
+        priceString: String(intro?.priceString ?? ''),
+      };
+    }
+    return out;
+  } catch {
+    return {};
+  }
+}
+
 /** The store's own localized strings, so the paywall never has to guess. */
 export async function getPremiumPriceStrings(): Promise<Partial<Record<PremiumPlan, string>>> {
   const { monthly, annual } = await getPremiumPackages();

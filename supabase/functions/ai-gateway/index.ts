@@ -278,6 +278,35 @@ Rules:
 Return ONLY a JSON array of strings, no markdown fences and no extra text.
 Example: ["egg", "milk", "cheddar", "spinach", "chicken breast"]`;
 
+// Invents recipes from what a scan found, for when neither the creators nor
+// your own cookbook has anything close. Deliberately conservative: it may
+// assume a working kitchen has salt, pepper, oil and water and nothing else,
+// because a "suggestion" that needs three things you do not have is not a
+// suggestion. Nothing it returns is checked by anyone, which is why the screen
+// that shows it says so.
+const FRIDGE_RECIPES_PROMPT = `You invent simple, realistic home recipes from a list of ingredients someone actually has.
+
+Rules:
+- Use mainly the listed ingredients. You may assume salt, pepper, oil and water are available, nothing else.
+- If a recipe needs something not on the list, name it in "missing". Keep "missing" short — a recipe needing more than three extra items is not useful here.
+- Real, cookable food. No garnish-only dishes, no recipes that are just one ingredient.
+- Steps are instructions a beginner can follow. 3 to 7 of them, one sentence each.
+- "minutes" is total time, start to plate, as an integer.
+- Vary the three: not three versions of the same dish.
+
+Return ONLY this JSON, no markdown fences and no extra text:
+[
+  {
+    "title": "string",
+    "minutes": 25,
+    "uses": ["ingredients from the list this actually uses"],
+    "missing": ["anything else needed"],
+    "ingredients": ["1 tbsp olive oil", "2 eggs"],
+    "steps": ["Do the first thing.", "Then the next."]
+  }
+]
+Exactly 3 recipes.`;
+
 const NUTRITION_PROMPT = `You are estimating the nutrition of one serving of a recipe from its ingredient list.
 
 Return ONLY this JSON, no markdown:
@@ -401,6 +430,27 @@ async function runOp(op: string, body: Record<string, any>) {
       // and a busy fridge photo spent nearly the whole allowance thinking and
       // returned JSON truncated mid-word.
       const r = await gemini([{ text: FRIDGE_PROMPT }, ...images.map(imagePart)], 8000);
+      return r.ok ? json(r) : json(r, 502);
+    }
+
+    // Recipes invented from a finished scan. Separate from 'fridge-items' on
+    // purpose: that one reads a photo and is the expensive half, this one
+    // reads a word list and can be retried without another photo. It carries
+    // no op entry in ai_daily_limit(), so it takes the default of 20 a day —
+    // far above the 3-scans-a-week cap in lib/fridge.ts that governs in
+    // practice.
+    case 'fridge-recipes': {
+      const items: string[] = Array.isArray(body.items)
+        ? body.items.map((i: unknown) => String(i).slice(0, 60)).filter(Boolean).slice(0, 40)
+        : [];
+      if (!items.length) return json({ error: 'no-items' }, 400);
+      if (!GEMINI_API_KEY) return json({ error: 'no-key' }, 503);
+      // Same budget as fridge-items: Gemini charges thinking tokens against
+      // it, and three recipes with steps is a long answer to truncate.
+      const r = await gemini(
+        [{ text: `${FRIDGE_RECIPES_PROMPT}\n\nIngredients available:\n${items.join(', ')}` }],
+        8000,
+      );
       return r.ok ? json(r) : json(r, 502);
     }
 

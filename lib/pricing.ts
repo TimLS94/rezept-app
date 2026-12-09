@@ -63,6 +63,25 @@ export function renewalNote(period: 'month' | 'year'): string {
     : `${usd(PREMIUM_MONTHLY_CENTS)} a month. Renews automatically, cancel any time.`;
 }
 
+/**
+ * The same sentence when a free trial is on offer.
+ *
+ * App Store Review 3.1.2 requires the length of the trial, the price after it,
+ * and that it renews by itself to be visible before anyone taps buy — a trial
+ * advertised without the price that follows is the single most common reason
+ * a subscription paywall is rejected, and the reason someone first learns
+ * what they signed up for from a bank statement.
+ *
+ * `priceString` comes from the store rather than from the constants above,
+ * because the figure beside the button and the figure in this sentence must
+ * be the same one. The constants describe US cents; the store knows what this
+ * reader will actually be charged.
+ */
+export function trialNote(duration: string, priceString: string, period: 'month' | 'year'): string {
+  return `Free for ${duration}, then ${priceString} a ${period}. `
+    + `It renews by itself until you cancel — cancel before the free ${duration} are up and you pay nothing.`;
+}
+
 export const PREMIUM_INCLUDES = [
   { icon: '🧊', title: 'Fridge Scan', text: 'Photograph your fridge and get recipes you can cook now — 3 scans a week.' },
   { icon: '📥', title: 'Recipe import', text: 'Turn a screenshot, a photo or pasted text into a proper recipe.' },

@@ -10,11 +10,32 @@ import { explainDeniedPermission } from '../lib/permissions';
 import { useAuth } from '../lib/auth';
 import {
   detectFridgeItems, matchRecipes, getFridgeQuota, recordFridgeScan,
-  saveScan, loadScan, clearScan,
+  saveScan, loadScan, clearScan, suggestRecipes, type AiRecipe,
   FRIDGE_SCAN_LIMIT, type RecipeMatch, type FridgeQuota,
 } from '../lib/fridge';
 import { addRecipesToShoppingList } from '../lib/shopping';
 import { fetchCookableRecipes } from '../lib/recipes';
+import { fetchMyRecipes } from '../lib/myRecipes';
+
+// Which shelf the suggestions come off. Three different kinds of trust:
+// creators published theirs, you wrote yours, and nobody has read the third.
+type Source = 'creators' | 'cookbook' | 'ai';
+
+const SOURCES: { id: Source; label: string }[] = [
+  { id: 'creators', label: 'Creators' },
+  { id: 'cookbook', label: 'My cookbook' },
+  { id: 'ai', label: 'AI ideas' },
+];
+
+// Named causes, not one apology. "Try again" is right for a flaky model and
+// useless for a key that was never configured.
+const SUGGEST_ERRORS: Record<string, string> = {
+  'quota-exceeded': 'The daily AI limit is used up. Try again tomorrow.',
+  'no-key': 'The AI key is not configured in this build.',
+  'nothing-found': 'Nothing cookable came out of this list. Add a couple more ingredients.',
+  'response-truncated': 'The answer was cut off. Try again.',
+  'no-items': 'Scan your fridge first.',
+};
 import Paywall from '../components/Paywall';
 import FridgeArt from '../components/FridgeArt';
 import { COLORS, FONTS, RADIUS } from '../lib/theme';
@@ -53,6 +74,16 @@ export default function FridgeScreen() {
   const [items, setItems] = useState<string[] | null>(null);
   const [typed, setTyped] = useState('');
   const [matches, setMatches] = useState<RecipeMatch[]>([]);
+  // Your own saved recipes, ranked the same way. A separate list rather than
+  // one pool with a flag: they come from a different table, and merging them
+  // would bury the five recipes you cook most under four hundred you have
+  // never seen.
+  const [mine, setMine] = useState<RecipeMatch[]>([]);
+  const [source, setSource] = useState<Source>('creators');
+  const [suggestions, setSuggestions] = useState<AiRecipe[] | null>(null);
+  const [suggesting, setSuggesting] = useState(false);
+  const [suggestError, setSuggestError] = useState<string | null>(null);
+  const [openSuggestion, setOpenSuggestion] = useState<string | null>(null);
   const [showPaywall, setShowPaywall] = useState(false);
   const [quota, setQuota] = useState<FridgeQuota | null>(null);
   const [scannedAt, setScannedAt] = useState<number | null>(null);
@@ -65,6 +96,50 @@ export default function FridgeScreen() {
   // A scan costs one of three weekly slots, so it survives leaving the screen
   // and restarting the app. Only the detected items are stored; the matches are
   // recomputed here so they track the current recipe catalogue and whatever the
+  // One ranking pass over both shelves. Ranking itself is local and free —
+  // the only cost is fetching the recipes — so correcting the ingredient list
+  // re-ranks everything without touching the AI or the weekly scan quota.
+  const rankBoth = useCallback(async (list: string[]) => {
+    const [published, saved] = await Promise.all([
+      fetchCookableRecipes(),
+      fetchMyRecipes().catch(() => []),
+    ]);
+    setMatches(matchRecipes(published, list));
+    // matchRecipes only ever reads `ingredients`, which MyRecipe has. The
+    // fields it lacks (categories, kidApproved) are display-only and this
+    // path never reaches them.
+    setMine(matchRecipes(saved as any, list));
+  }, []);
+
+  // Generated when the shelf is opened, not when the scan finishes. Most
+  // people will never open it, and every call costs real money — paying for
+  // three invented recipes nobody asked to see is a bill that only turns up
+  // at the end of the month.
+  const generate = useCallback(async () => {
+    if (!items?.length || suggesting) return;
+    setSuggesting(true);
+    setSuggestError(null);
+    const r = await suggestRecipes(items);
+    setSuggesting(false);
+    if (r.success) {
+      setSuggestions(r.recipes);
+      // Stored with the scan, so switching shelves — or coming back
+      // tomorrow — never asks the model the same question twice.
+      await saveScan(items, r.recipes);
+    } else {
+      setSuggestError(SUGGEST_ERRORS[r.error] ?? 'Could not think of anything. Try again.');
+    }
+  }, [items, suggesting]);
+
+  useEffect(() => {
+    if (source !== 'ai' || !items?.length) return;
+    if (suggestions || suggesting || suggestError) return;
+    generate();
+  }, [source, items, suggestions, suggesting, suggestError, generate]);
+
+  /** Which shelf the ranked list below is reading from. */
+  const shelf = source === 'cookbook' ? mine : matches;
+
   // user has since unlocked.
   useEffect(() => {
     if (!isPremium) return;
@@ -74,8 +149,8 @@ export default function FridgeScreen() {
       if (!active || !saved?.items.length) return;
       setItems(saved.items);
       setScannedAt(saved.at);
-      const recipes = await fetchCookableRecipes();
-      if (active) setMatches(matchRecipes(recipes, saved.items));
+      if (saved.suggestions?.length) setSuggestions(saved.suggestions);
+      if (active) await rankBoth(saved.items);
     })();
     return () => { active = false; };
   }, [isPremium]);
@@ -213,11 +288,14 @@ export default function FridgeScreen() {
         return;
       }
 
-      const recipes = await fetchCookableRecipes();
       setItems(detected.items);
-      setMatches(matchRecipes(recipes, detected.items));
+      await rankBoth(detected.items);
       setScannedAt(Date.now());
       await saveScan(detected.items);
+      // A new scan is a different fridge. Ideas invented from the old one
+      // would quietly suggest things you no longer have.
+      setSuggestions(null);
+      setSuggestError(null);
     } finally {
       setScanning(false);
     }
@@ -228,9 +306,12 @@ export default function FridgeScreen() {
   const useItems = useCallback(async (next: string[]) => {
     setItems(next);
     await saveScan(next);   // the correction sticks too, not just the raw scan
-    const recipes = await fetchCookableRecipes();
-    setMatches(matchRecipes(recipes, next));
-  }, []);
+    await rankBoth(next);
+    // Same reason as after a scan: the ideas were built from the list that
+    // just changed. Re-opening the shelf asks again.
+    setSuggestions(null);
+    setSuggestError(null);
+  }, [rankBoth]);
 
   const dropItem = useCallback(async (item: string) => {
     if (!items) return;
@@ -483,10 +564,102 @@ export default function FridgeScreen() {
             </View>
 
             <Text style={styles.sectionTitle}>Cook tonight</Text>
-            {matches.length === 0 ? (
-              <Text style={styles.empty}>No recipes to match against yet.</Text>
+
+            {/* Three shelves, three kinds of trust: creators published theirs,
+                you wrote yours, and the third was invented just now. They are
+                tabs rather than one merged list for exactly that reason — a
+                reader has to be able to tell which is which without reading
+                the small print. */}
+            <View style={styles.sourceRow}>
+              {SOURCES.map(s => (
+                <TouchableOpacity
+                  key={s.id}
+                  style={[styles.sourceTab, source === s.id && styles.sourceTabOn]}
+                  onPress={() => setSource(s.id)}
+                >
+                  <Text style={[styles.sourceTabText, source === s.id && styles.sourceTabTextOn]}>
+                    {s.label}
+                  </Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+
+            {source === 'ai' ? (
+              <View>
+                <View style={styles.aiWarn}>
+                  <Ionicons name="alert-circle-outline" size={16} color="#9A3412" />
+                  <Text style={styles.aiWarnText}>
+                    Made up by AI from your ingredients just now. Nobody has cooked or checked these —
+                    read them through before you start, and check anything you are allergic to yourself.
+                  </Text>
+                </View>
+
+                {suggesting ? (
+                  <View style={styles.aiBusy}>
+                    <ActivityIndicator color={COLORS.orange} />
+                    <Text style={styles.empty}>Thinking of three dishes…</Text>
+                  </View>
+                ) : suggestError ? (
+                  <View>
+                    <Text style={styles.empty}>{suggestError}</Text>
+                    <TouchableOpacity style={styles.addBtn} onPress={() => { setSuggestError(null); generate(); }}>
+                      <Ionicons name="refresh" size={14} color={COLORS.navy} />
+                      <Text style={styles.addBtnText}>Try again</Text>
+                    </TouchableOpacity>
+                  </View>
+                ) : !suggestions?.length ? (
+                  <Text style={styles.empty}>No ideas yet.</Text>
+                ) : (
+                  suggestions.map((s, i) => {
+                    const open = openSuggestion === `${i}-${s.title}`;
+                    return (
+                      <TouchableOpacity
+                        key={`${i}-${s.title}`}
+                        style={styles.aiCard}
+                        activeOpacity={0.85}
+                        onPress={() => setOpenSuggestion(open ? null : `${i}-${s.title}`)}
+                      >
+                        <Text style={styles.cardTitle}>{s.title}</Text>
+                        <View style={styles.badgeRow}>
+                          <View style={[styles.badge, s.missing.length === 0 ? styles.badgeGreen : styles.badgeOrange]}>
+                            <Text style={[styles.badgeText, s.missing.length === 0 ? styles.badgeTextGreen : styles.badgeTextOrange]}>
+                              {s.missing.length === 0 ? 'Ready to cook' : `Buy ${s.missing.length}`}
+                            </Text>
+                          </View>
+                          {s.minutes > 0 && <Text style={styles.coverage}>{s.minutes} min</Text>}
+                        </View>
+                        {s.missing.length > 0 && (
+                          <Text style={styles.missing} numberOfLines={2}>
+                            Missing: {s.missing.join(', ')}
+                          </Text>
+                        )}
+
+                        {open ? (
+                          <View style={styles.aiOpen}>
+                            {s.ingredients.map((ing, n) => (
+                              <Text key={n} style={styles.aiLine}>• {ing}</Text>
+                            ))}
+                            <View style={{ height: 8 }} />
+                            {s.steps.map((step, n) => (
+                              <Text key={n} style={styles.aiLine}>{n + 1}. {step}</Text>
+                            ))}
+                          </View>
+                        ) : (
+                          <Text style={styles.aiMore}>Tap to read</Text>
+                        )}
+                      </TouchableOpacity>
+                    );
+                  })
+                )}
+              </View>
+            ) : shelf.length === 0 ? (
+              <Text style={styles.empty}>
+                {source === 'cookbook'
+                  ? 'Nothing in your cookbook matches yet. Save or import a few recipes and they turn up here.'
+                  : 'No recipes to match against yet.'}
+              </Text>
             ) : (
-              matches.slice(0, 10).map(m => (
+              shelf.slice(0, 10).map(m => (
                 <TouchableOpacity
                   key={m.recipe.id}
                   style={styles.card}
@@ -617,6 +790,35 @@ const styles = StyleSheet.create({
   chipText: { fontFamily: FONTS.medium, fontSize: 13, color: COLORS.charcoal },
 
   empty: { fontFamily: FONTS.body, fontSize: 13.5, color: COLORS.warmGray },
+
+  sourceRow: { flexDirection: 'row', gap: 8, marginBottom: 14 },
+  sourceTab: {
+    paddingHorizontal: 13, paddingVertical: 7, borderRadius: 999,
+    backgroundColor: COLORS.card, borderWidth: 1, borderColor: '#EFE7DC',
+  },
+  sourceTabOn: { backgroundColor: COLORS.navy, borderColor: COLORS.navy },
+  sourceTabText: { fontFamily: FONTS.semibold, fontSize: 12.5, color: COLORS.warmGray },
+  sourceTabTextOn: { color: '#FFFFFF' },
+
+  // Amber, not red: this is a caveat, not a failure. It stays above the list
+  // at all times rather than appearing once — somebody scrolling back to a
+  // recipe tomorrow needs to know it was invented just as much as they did
+  // when it appeared.
+  aiWarn: {
+    flexDirection: 'row', gap: 8, alignItems: 'flex-start',
+    backgroundColor: '#FFF7ED', borderWidth: 1, borderColor: '#FDE4CC',
+    borderRadius: RADIUS.md, padding: 11, marginBottom: 14,
+  },
+  aiWarnText: { flex: 1, fontFamily: FONTS.body, fontSize: 12, lineHeight: 17, color: '#9A3412' },
+  aiBusy: { alignItems: 'center', gap: 10, paddingVertical: 24 },
+  aiCard: {
+    backgroundColor: COLORS.card, borderRadius: RADIUS.md, padding: 14, marginBottom: 12,
+    borderWidth: 1, borderColor: '#EFE7DC',
+  },
+  aiOpen: { marginTop: 10, borderTopWidth: 1, borderTopColor: '#EFE7DC', paddingTop: 10, gap: 4 },
+  aiLine: { fontFamily: FONTS.body, fontSize: 13, lineHeight: 19, color: COLORS.navy },
+  aiMore: { marginTop: 8, fontFamily: FONTS.semibold, fontSize: 12, color: COLORS.orange },
+
   card: {
     flexDirection: 'row', backgroundColor: COLORS.card, borderRadius: RADIUS.md, marginBottom: 12,
     overflow: 'hidden', borderWidth: 1, borderColor: COLORS.border,

@@ -8,14 +8,15 @@ import { COLORS, FONTS, RADIUS } from '../lib/theme';
 import { reportError } from '../lib/errorLog';
 import SubscriptionLegal from './SubscriptionLegal';
 import {
-  getPremiumPriceStrings, purchasePremium, restorePurchases, syncEntitlements,
+  getPremiumPriceStrings, getPremiumIntroOffers, type IntroOffer,
+  purchasePremium, restorePurchases, syncEntitlements,
   grantPlatformEntitlement, purchasesAvailable, purchaseUnavailableReason,
   purchaseDiagnostics, offeringsProbe,
   type PremiumPlan,
 } from '../lib/purchases';
 import {
   PREMIUM_INCLUDES, PREMIUM_EXCLUDES, PREMIUM_MONTHLY_CENTS, PREMIUM_YEARLY_CENTS,
-  FOUNDING_OFFER_OPEN, FOUNDING_HEADLINE, FOUNDING_SUB, renewalNote, usd,
+  FOUNDING_OFFER_OPEN, FOUNDING_HEADLINE, FOUNDING_SUB, renewalNote, trialNote, usd,
 } from '../lib/pricing';
 import { useAuth } from '../lib/auth';
 
@@ -43,6 +44,12 @@ const SAVING_PERCENT = Math.round(
 
 export default function Paywall({ visible, onClose, onSubscribed, creatorName }: Props) {
   const [prices, setPrices] = useState<Record<PremiumPlan, string>>(FALLBACK);
+  // Introductory offers live in App Store Connect, not in this repo. The
+  // paywall reads what the store is actually offering THIS account, so turning
+  // the offer on or off there needs no release here — and an account that has
+  // already used its one offer per subscription group is never shown a trial
+  // it cannot have.
+  const [intro, setIntro] = useState<Partial<Record<PremiumPlan, IntroOffer>>>({});
   // Yearly first: it is the better deal and the one most people want, and a
   // screen that pre-selects nothing makes everyone do work to say so.
   const [plan, setPlan] = useState<PremiumPlan>('annual');
@@ -53,8 +60,19 @@ export default function Paywall({ visible, onClose, onSubscribed, creatorName }:
   // taps unlock, nothing visibly changes, and they tap again forever.
   const { refresh } = useAuth();
 
+  // Only an offer that is both FREE and redeemable by this account is
+  // advertised. A discounted first period is a real offer too, but "free" is
+  // the only claim the copy below is written to make, and a screen that says
+  // "free" about a discount is a screen that lies.
+  const offerFor = (p: PremiumPlan) => {
+    const o = intro[p];
+    return o?.eligible && o.free ? o : undefined;
+  };
+  const activeOffer = offerFor(plan);
+
   useEffect(() => {
     if (!visible) return;
+    getPremiumIntroOffers().then(setIntro).catch(() => setIntro({}));
     getPremiumPriceStrings().then(p =>
       setPrices(prev => ({
         annual: p.annual ?? prev.annual,
@@ -224,7 +242,13 @@ export default function Paywall({ visible, onClose, onSubscribed, creatorName }:
               title="Yearly"
               price={prices.annual}
               unit="a year"
-              badge={SAVING_PERCENT > 0 ? `Save ${SAVING_PERCENT}%` : undefined}
+              // A free trial outranks the saving: it is the thing that gets
+              // someone to tap, and two badges on one card is noise.
+              badge={
+                offerFor('annual') ? `${offerFor('annual')!.duration} free`
+                  : SAVING_PERCENT > 0 ? `Save ${SAVING_PERCENT}%`
+                  : undefined
+              }
               after={`${usd(Math.round(PREMIUM_YEARLY_CENTS / 12))} a month`}
             />
             <PlanCard
@@ -233,6 +257,7 @@ export default function Paywall({ visible, onClose, onSubscribed, creatorName }:
               title="Monthly"
               price={prices.monthly}
               unit="a month"
+              badge={offerFor('monthly') ? `${offerFor('monthly')!.duration} free` : undefined}
               after="billed monthly"
             />
           </View>
@@ -241,7 +266,11 @@ export default function Paywall({ visible, onClose, onSubscribed, creatorName }:
               now. A launch price shown on its own is the thing both the app
               stores and the FTC treat as deceptive, and it is how someone
               finds out what they signed up for from a bank statement. */}
-          <Text style={styles.renewal}>{renewalNote(plan === 'annual' ? 'year' : 'month')}</Text>
+          <Text style={styles.renewal}>
+            {activeOffer
+              ? trialNote(activeOffer.duration, prices[plan], plan === 'annual' ? 'year' : 'month')
+              : renewalNote(plan === 'annual' ? 'year' : 'month')}
+          </Text>
 
           <TouchableOpacity style={styles.cta} onPress={subscribe} disabled={busy} activeOpacity={0.9}>
             {busy ? (
@@ -250,7 +279,9 @@ export default function Paywall({ visible, onClose, onSubscribed, creatorName }:
               // Names the term being bought. "Subscribe now" next to two
               // prices leaves the user to remember which one they tapped.
               <Text style={styles.ctaText}>
-                Start {plan === 'annual' ? 'yearly' : 'monthly'} · {prices[plan]}
+                {activeOffer
+                  ? `Start ${activeOffer.duration} free`
+                  : `Start ${plan === 'annual' ? 'yearly' : 'monthly'} · ${prices[plan]}`}
               </Text>
             )}
           </TouchableOpacity>

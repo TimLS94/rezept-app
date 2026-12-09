@@ -14,6 +14,7 @@ export type GatewayOp =
   | 'recipe-from-text'
   | 'recipe-from-images'
   | 'fridge-items'
+  | 'fridge-recipes'
   | 'instagram-post'
   | 'transcribe-video'
   | 'recipe-from-video'
@@ -43,6 +44,10 @@ const TIMEOUT_MS: Partial<Record<GatewayOp, number>> = {
   'recipe-from-video': 180_000,
   'transcribe-video': 120_000,
   'recipe-from-images': 90_000,
+  // Three recipes with steps is a long answer to generate, and it runs right
+  // after a fridge photo the user has already waited on — the default would
+  // give up on a model that was still writing.
+  'fridge-recipes': 60_000,
 };
 const DEFAULT_TIMEOUT_MS = 45_000;
 
