@@ -13,12 +13,26 @@ true and neither meant what it looked like. Written down because every figure
 below cost a query to establish, and the next person to look at that screen
 should not have to establish them again.
 
-**One real paying customer.** `info@timeoutsociety.com` signed up on
-2026-12-08 at 16:05 and bought twice within five minutes: `creator_sub_499`
-at $4.99 and `spoondrop_premium_monthly` at $2.99. That is the $7.98, and it
-is the only production money in the database. Both events carry a Supabase
-user id as their only RevenueCat alias — no `$RCAnonymousID` — so the person
-was signed in when they bought.
+**One production purchase, and it is not a customer.** `info@timeoutsociety.com`
+signed up on 2026-12-08 at 16:05 and bought twice within five minutes:
+`creator_sub_499` at $4.99 and `spoondrop_premium_monthly` at $2.99. That is
+the $7.98, and it is the only production money in the database. Both events
+carry a Supabase user id as their only RevenueCat alias — no
+`$RCAnonymousID` — so the buyer was signed in.
+
+But the account belongs with the creator `karleytosociety@gmail.com`
+(confirmed 2026-12-10): the creator bought their own membership to see
+whether the flow worked. **So there is no demand in this number.** It proves
+the purchase path end to end — store, RevenueCat, webhook, entitlement,
+attribution — and nothing about anybody wanting the product. Measuring next
+month's growth against $7.98 would be measuring against a test, which is the
+kind of error that propagates silently because nobody re-examines a baseline.
+
+Paying it out would move money in a circle at a loss: Karley is down $4.99,
+Apple keeps $0.75, the payout returns $3.18, and the platform keeps $1.06.
+Mark the December row paid with a reference saying it was a test and that
+nothing was transferred, so the trail stays honest and the first real run
+starts clean.
 
 **The other $211 is not money.** `purchase_events` held 43 sandbox rows,
 including 34 RENEWALs worth $181.22: a sandbox month lasts minutes, so a
