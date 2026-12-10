@@ -20,7 +20,10 @@ import {
   TextInput,
 } from 'react-native';
 import { router } from 'expo-router';
-import { makeCreator, listCreators, type AdminCreator } from '../lib/adminCreators';
+import {
+  makeCreator, listCreators, type AdminCreator,
+  listPayouts, markPayoutPaid, type AdminPayout,
+} from '../lib/adminCreators';
 import { useFocusEffect } from 'expo-router';
 import { supabase } from '../lib/supabase';
 import {
@@ -52,6 +55,12 @@ export default function AdminScreen() {
   const [creators, setCreators] = useState<AdminCreator[]>([]);
   const [newEmail, setNewEmail] = useState('');
   const [promoting, setPromoting] = useState(false);
+  const [payouts, setPayouts] = useState<AdminPayout[]>([]);
+  // Which payout is having its reference typed. One at a time: the field is
+  // the record of a transfer that has already left your bank, and two half-
+  // filled ones is how the wrong reference lands on the wrong creator.
+  const [clearing, setClearing] = useState<string | null>(null);
+  const [reference, setReference] = useState('');
 
   const load = useCallback(async () => {
     // Two function names on purpose. admin_health_v2 is the extended reading;
@@ -92,6 +101,7 @@ export default function AdminScreen() {
     // Empty until admin_creator_tools.sql has been run, which the section
     // itself says rather than leaving an unexplained blank.
     setCreators(await listCreators());
+    setPayouts(await listPayouts('pending'));
     setLoading(false);
   }, [hours]);
 
@@ -129,6 +139,37 @@ export default function AdminScreen() {
       pathname: how === 'import' ? '/creator/import' : '/creator/upload',
       params: { for: c.id, forName: c.name },
     });
+  };
+
+  const confirmPaid = (p: AdminPayout) => {
+    const ref = reference.trim();
+    if (!ref) {
+      Alert.alert('Reference missing', 'Write down how this transfer can be found again — a bank reference, a PayPal id, anything.');
+      return;
+    }
+    Alert.alert(
+      `Mark ${money(p.net_cents)} as paid?`,
+      // Says the irreversible part out loud. run_payouts() will not recompute
+      // a period already marked paid, so this closes that month for this
+      // creator for good.
+      `${p.creator} · ${p.period_start} to ${p.period_end}\n\nOnly do this after the money has actually left. The month is then closed for them — run_payouts() will not recalculate a period that has been paid against.`,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'It is paid',
+          onPress: async () => {
+            const r = await markPayoutPaid(p.id, ref);
+            if ('error' in r) {
+              Alert.alert('Could not save', r.error);
+              return;
+            }
+            setClearing(null);
+            setReference('');
+            setPayouts(await listPayouts('pending'));
+          },
+        },
+      ],
+    );
   };
 
   const decide = (app: PendingApplication, approve: boolean) => {
@@ -284,6 +325,59 @@ export default function AdminScreen() {
                 they would read as revenue, so they sit here instead. */}
             <Stat n={m.creator_follows} l="creator follows (free)" />
           </View>
+
+          <Text style={styles.section}>Payouts owed</Text>
+          {payouts.length === 0 ? (
+            <Text style={styles.empty}>
+              Nothing owed. A month only appears here after it has been closed in the SQL editor:{'\n'}
+              select public.run_payouts('2026-12-01');
+            </Text>
+          ) : (
+            payouts.map(p => (
+              <View key={p.id} style={styles.appCard}>
+                <Text style={styles.rowTitle}>{p.creator} · {money(p.net_cents)}</Text>
+                <Text style={styles.rowMeta}>
+                  {p.email}{'\n'}
+                  {p.period_start} – {p.period_end} · {money(p.gross_cents)} gross,
+                  {' '}{money(p.platform_fee_cents)} kept
+                </Text>
+
+                {clearing === p.id ? (
+                  <>
+                    <TextInput
+                      style={styles.refInput}
+                      value={reference}
+                      onChangeText={setReference}
+                      placeholder="Transfer reference, PayPal id, or why not"
+                      placeholderTextColor={COLORS.warmGray}
+                      autoCapitalize="none"
+                      autoFocus
+                    />
+                    <View style={styles.appActions}>
+                      <TouchableOpacity
+                        style={[styles.appBtn, styles.reject]}
+                        onPress={() => { setClearing(null); setReference(''); }}
+                      >
+                        <Text style={styles.rejectText}>Cancel</Text>
+                      </TouchableOpacity>
+                      <TouchableOpacity style={styles.appBtn} onPress={() => confirmPaid(p)}>
+                        <Text style={styles.draftText}>Save as paid</Text>
+                      </TouchableOpacity>
+                    </View>
+                  </>
+                ) : (
+                  <View style={styles.appActions}>
+                    <TouchableOpacity
+                      style={styles.appBtn}
+                      onPress={() => { setClearing(p.id); setReference(''); }}
+                    >
+                      <Text style={styles.draftText}>Mark as paid</Text>
+                    </TouchableOpacity>
+                  </View>
+                )}
+              </View>
+            ))
+          )}
 
           <Text style={styles.section}>Creators</Text>
 
@@ -552,6 +646,11 @@ const styles = StyleSheet.create({
   promoteBtnOff: { opacity: 0.4 },
   promoteBtnText: { color: '#FFF', fontWeight: '700', fontSize: 14 },
   draftText: { fontSize: 13, fontWeight: '600', color: COLORS.navy },
+  refInput: {
+    borderWidth: 1, borderColor: '#EFE7DC', borderRadius: 9, marginTop: 10,
+    paddingHorizontal: 11, paddingVertical: 9, fontSize: 14, color: COLORS.navy,
+    backgroundColor: COLORS.cream,
+  },
 
   section: { fontFamily: FONTS.semibold, fontSize: 16, color: COLORS.navy, marginTop: 26, marginBottom: 10 },
   sectionFirst: { marginTop: 2 },

@@ -52,6 +52,26 @@ next opens the app.
 `supabase/monitoring_v2.sql` reports all of this separately now. Run against
 production 2026-12-09.
 
+### Creators are paid by hand until one approaches $600 a year
+
+`supabase/payout_clearing.sql` plus the Payouts section of the admin
+dashboard: close a month with `run_payouts()` in the SQL editor, send the
+money however you send money, record the reference in the app. No Stripe
+Connect, no balance to top up, and nothing for a creator to upload before
+they can be paid — an identity-document wall is the wrong first impression
+for people who were invited personally.
+
+**The trigger for moving to Stripe Connect is tax paperwork, not tedium.** A
+New York LLC paying a US person $600 or more in a calendar year needs a W-9
+on file and issues a 1099-NEC; a non-US person needs a W-8BEN. Handling that
+is most of what Connect is actually for. Watch the yearly total per creator,
+not the number of transfers.
+
+Still unresolved either way, and it is a business decision rather than a
+code one: Apple pays out 30–45 days after a month closes, so paying a creator
+on the 1st means paying out of pocket and waiting to be reimbursed. Decide
+whether you front it or pay on receipt, and tell creators plainly which.
+
 ### Sign in with Apple after the transfer — deliberately not migrated
 
 Seven accounts use Sign in with Apple. Five were created on 2026-12-08, after

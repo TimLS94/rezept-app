@@ -88,3 +88,65 @@ export async function draftForCreator(
   if (!data?.ok) return { error: say(data?.error, 'could-not-draft') };
   return { id: String(data.id) };
 }
+
+// ── Paying creators ────────────────────────────────────────────────────────
+
+export type AdminPayout = {
+  id: string;
+  creator_id: string;
+  creator: string;
+  email: string;
+  period_start: string;
+  period_end: string;
+  gross_cents: number;
+  platform_fee_cents: number;
+  net_cents: number;
+  status: 'pending' | 'paid' | 'failed';
+  paid_at: string | null;
+  paid_method: string | null;
+  paid_reference: string | null;
+};
+
+export async function listPayouts(status: 'pending' | 'paid' | null = 'pending'): Promise<AdminPayout[]> {
+  const { data, error } = await supabase.rpc('admin_payouts', { p_status: status });
+  if (error || !data?.ok) return [];
+  return (data.payouts ?? []) as AdminPayout[];
+}
+
+/**
+ * Record that a payout was sent.
+ *
+ * Close to irreversible by design: run_payouts() refuses to recompute a period
+ * already marked paid, because a figure somebody has been paid against must
+ * not move underneath them. The reference is required — "paid" with no way to
+ * find the transfer again is a claim rather than a record, and the creator is
+ * the one being asked to take it on trust.
+ */
+export async function markPayoutPaid(
+  id: string,
+  reference: string,
+  method?: string,
+): Promise<{ ok: true } | { error: string }> {
+  const { data, error } = await supabase.rpc('admin_mark_payout_paid', {
+    p_id: id,
+    p_reference: reference,
+    p_method: method ?? null,
+  });
+  if (error) {
+    return {
+      error: /admin_mark_payout_paid/.test(error.message)
+        ? 'payout_clearing.sql has not been run yet.'
+        : error.message,
+    };
+  }
+  if (!data?.ok) {
+    const map: Record<string, string> = {
+      not_admin: 'This account does not have the admin role.',
+      no_such_payout: 'That payout no longer exists.',
+      already_paid: 'Someone already marked this one paid.',
+      needs_reference: 'Add a reference — a transfer id, a PayPal id, anything that finds it again.',
+    };
+    return { error: map[String(data?.error)] ?? String(data?.error ?? 'could-not-save') };
+  }
+  return { ok: true };
+}
