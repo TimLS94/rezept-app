@@ -19,11 +19,23 @@ export default function EngagementRow({
   engagement,
   size = 'md',
   align = 'left',
+  showLikes = false,
 }: {
   engagement: Engagement;
   size?: Size;
   /** Centred under a profile, left-aligned under a card. */
   align?: 'left' | 'center';
+  /**
+   * Add the like count beside the cooks.
+   *
+   * Off everywhere by default, for the reason below: on a card you are
+   * scrolling past, a like competes with the number that actually means
+   * something. A creator's own page is the exception, because there the
+   * question is not "is this recipe worth my evening" but "is this person
+   * worth following" — and for that, how many people liked their work is
+   * part of the answer rather than noise next to it.
+   */
+  showLikes?: boolean;
 }) {
   // Cooks only.
   //
@@ -33,22 +45,42 @@ export default function EngagementRow({
   // an evening on it, and next to that number the other two only made it
   // smaller. Likes and saves are still counted and still on the profile totals;
   // they are just not what a recipe card is for.
-  if (engagement.cooked <= 0) return null;
+  const cooks = engagement.cooked > 0;
+  const likes = showLikes && engagement.favorited > 0;
+  // Still nothing rather than a row of noughts — now across both figures.
+  if (!cooks && !likes) return null;
 
   const sm = size === 'sm';
   return (
     <View style={[s.row, { justifyContent: align === 'center' ? 'center' : 'flex-start' }]}>
-      <Ionicons name="flame" size={sm ? 12 : 14} color="#C2410C" />
-      <Text style={[s.count, sm && s.countSm]}>
-        {compactCount(engagement.cooked)} {engagement.cooked === 1 ? 'cook' : 'cooks'}
-      </Text>
+      {cooks && (
+        <View style={s.stat}>
+          <Ionicons name="flame" size={sm ? 12 : 14} color="#C2410C" />
+          <Text style={[s.count, sm && s.countSm]}>
+            {compactCount(engagement.cooked)} {engagement.cooked === 1 ? 'cook' : 'cooks'}
+          </Text>
+        </View>
+      )}
+      {likes && (
+        <View style={s.stat}>
+          <Ionicons name="heart" size={sm ? 12 : 14} color="#BE123C" />
+          {/* Second, always, and never alone in the eye: cooking something
+              costs an evening and a shopping trip, liking it costs a tap.
+              Same size, different weight of meaning, and the order says so. */}
+          <Text style={[s.count, s.likeCount, sm && s.countSm]}>
+            {compactCount(engagement.favorited)} {engagement.favorited === 1 ? 'like' : 'likes'}
+          </Text>
+        </View>
+      )}
     </View>
   );
 }
 
 
 const s = StyleSheet.create({
-  row: { flexDirection: 'row', alignItems: 'center', gap: 5 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 12, flexWrap: 'wrap' },
+  stat: { flexDirection: 'row', alignItems: 'center', gap: 5 },
   count: { fontSize: 13, fontWeight: '700', color: '#C2410C' },
+  likeCount: { color: '#BE123C' },
   countSm: { fontSize: 11 },
 });

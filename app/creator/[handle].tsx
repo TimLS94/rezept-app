@@ -533,9 +533,15 @@ export default function CreatorProfileScreen() {
                       number sat flush against the card edge, out of line with
                       every line above it. */}
                   <View style={styles.recipeStatsWrap}>
+                    {/* Likes shown here and nowhere else. On this page the
+                        reader is deciding about a person rather than about
+                        tonight's dinner, and the totals at the top already
+                        name both figures — leaving them off the recipes
+                        underneath made the page disagree with itself. */}
                     <EngagementRow
                       engagement={engagement.perRecipe[recipe.id] ?? EMPTY_ENGAGEMENT}
                       size="sm"
+                      showLikes
                     />
                   </View>
                 </TouchableOpacity>
