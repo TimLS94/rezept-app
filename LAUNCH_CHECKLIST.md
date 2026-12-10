@@ -304,12 +304,20 @@ and parts of it have since been done; trust this section over that one.
       writing. `expo-file-system` and `expo-sharing` are installed, so an
       `export_account()` RPC plus a button in Settings ships over OTA.
 
-- [ ] **The privacy policy is missing three third parties.** It lists
-      Supabase, Google and Groq/OpenAI, but not RevenueCat (user id, purchase
-      history), not Stripe (creator payout data), and not the error log
-      (`app_errors` stores a stack trace next to a user id). Apple compares
-      the privacy label against the linked policy, and a gap between them is
-      its own rejection reason.
+- [x] **The privacy policy is missing three third parties — closed, checked
+      2026-12-10.** It was true when written. Section 4 now names RevenueCat,
+      Stripe and Bright Data alongside Supabase, Google and Groq/OpenAI, and
+      section 5 describes the error log down to the account id stored beside
+      the stack trace.
+      → This entry outlived the gap it described, and was quoted twice in
+        December as though it were still open — including into a submission
+        checklist. A closed finding left unticked costs more than an untracked
+        one, because it is trusted.
+      → What was genuinely wrong, and is now fixed: the RevenueCat line said
+        it receives "your account id", which is only true once you have one.
+        The SDK is configured the moment a price has to be rendered, so a
+        guest who never signs up still gets an anonymous `$RCAnonymousID`
+        sent to a processor. The line now says so.
 
 - [ ] **A takedown clause for rights holders in the terms.** Section 5 now
       describes reporting; what it does not describe is what happens to a

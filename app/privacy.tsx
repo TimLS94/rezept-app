@@ -57,7 +57,7 @@ export default function PrivacyPolicyScreen() {
           • <Text style={styles.bold}>Supabase</Text> - Authentication and data storage{'\n'}
           • <Text style={styles.bold}>Google</Text> - OAuth sign-in, Gemini AI for recipe extraction{'\n'}
           • <Text style={styles.bold}>Groq/OpenAI</Text> - AI recipe extraction (optional){'\n'}
-          • <Text style={styles.bold}>RevenueCat</Text> - Purchases. Receives your account id and what you bought, so the app knows what you have access to{'\n'}
+          • <Text style={styles.bold}>RevenueCat</Text> - Purchases. Receives an identifier for you and what you bought, so the app knows what you have access to. Signed in, that identifier is your account id. Browsing without an account, it is a random one RevenueCat generates the first time a price has to be shown to you — which happens whether or not you ever buy anything{'\n'}
           • <Text style={styles.bold}>Bright Data</Text> - Reads a public Instagram post when a creator imports one by link{'\n'}
           • <Text style={styles.bold}>Stripe</Text> - Creator payouts only. Bank details are entered on Stripe's own pages and never reach us{'\n\n'}
           Each service has its own privacy policy governing their use of your data.

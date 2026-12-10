@@ -30,17 +30,16 @@ Six minutes of build time removes the whole question.
       guideline 2.1. 43 sandbox events in `purchase_events` say it is on;
       confirm rather than assume.
 
-- [ ] **The privacy policy still names three parties it does not have.** It
-      lists Supabase, Google and Groq/OpenAI, but not RevenueCat, not Stripe,
-      and not the error log (`app_errors` stores a stack trace beside a user
-      id). Apple compares the privacy label against the linked policy and a
-      gap between them is its own rejection reason.
+- [x] **Privacy policy — checked 2026-12-10, nothing missing.** An earlier
+      draft of this list claimed it omitted RevenueCat, Stripe and the error
+      log. It does not, and has not for some time; the checklist entry had
+      outlived the gap. Section 4 names all three processors, section 5 the
+      diagnostics down to the account id stored beside a stack trace.
 
-      RevenueCat is the sharp end: the SDK is configured as soon as a price
-      has to be rendered, which happens for a guest who never signed up, so a
-      device-level identity reaches a processor the policy does not mention.
-      Fixable over the air — `app/privacy.tsx`, then `python3
-      website/_generate.py`.
+      One line was inaccurate rather than absent and has been corrected: it
+      said RevenueCat "receives your account id", which is only true once you
+      have one. The SDK is configured the moment a price has to be rendered,
+      so a guest who never signs up still has an anonymous identifier sent.
 
 - [ ] **The EAS submit key belongs to the old team.** `eas submit` uses the
       App Store Connect API key stored on EAS servers in preference to
