@@ -72,6 +72,24 @@ code one: Apple pays out 30–45 days after a month closes, so paying a creator
 on the 1st means paying out of pocket and waiting to be reimbursed. Decide
 whether you front it or pay on receipt, and tell creators plainly which.
 
+### Two upload warnings, both expected — seen again 2026-12-10
+
+**ITMS-90076, Potential Loss of Keychain Access.** The application identifier
+changed from `VUNC3SZN95.com.spoondrop.app` to `886W9YK4YX.com.spoondrop.app`
+— that is the transfer, and every build from here on will say it. Harmless
+here because nothing is stored in the keychain: Supabase sessions exceed
+SecureStore's 2KB limit, so [lib/supabase.ts](lib/supabase.ts) uses
+AsyncStorage instead. `expo-secure-store` is still a dependency and still
+unused; worth removing in a future native build.
+
+**ITMS-90725, SDK version.** Built with the iOS 26.0 SDK. **From April 2027
+Apple refuses uploads built with anything older than the iOS 27 SDK.** That
+is a hard cutoff, not a recommendation: when it arrives, nothing can be
+shipped — no update, no hotfix — until Expo ships an SDK built against
+Xcode 27 and this project upgrades to it. Expo SDK upgrades have taken a
+weekend here before. Plan it for early 2027 rather than discovering it on the
+day a fix is urgent.
+
 ### Sign in with Apple after the transfer — deliberately not migrated
 
 Seven accounts use Sign in with Apple. Five were created on 2026-12-08, after
