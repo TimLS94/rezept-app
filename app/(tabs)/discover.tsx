@@ -294,24 +294,38 @@ export default function DiscoverScreen() {
   // the number changed, with nothing connecting the gesture to the place it
   // went. The destination is measured from the badge itself rather than
   // guessed, so it stays right when the header changes.
-  const [heartBox, setHeartBox] = useState<{ x: number; y: number; width: number; height: number } | null>(null);
+  type Box = { x: number; y: number; width: number; height: number };
+  const [heartBox, setHeartBox] = useState<Box | null>(null);
+  // The same value as a ref, and not a duplicate for its own sake.
+  //
+  // panResponder is built once inside useRef, so it holds the closure of the
+  // first render for the life of the screen — the reason deckRef exists a few
+  // lines up. heartBox is null on that first render, because onLayout only
+  // fires afterwards, so a swipe-driven flyToHeart read null forever and
+  // returned without animating anything. The buttons at the bottom worked,
+  // since JSX re-reads every render; the gesture never did.
+  const heartBoxRef = useRef<Box | null>(null);
+  const rememberHeart = (b: Box) => { heartBoxRef.current = b; setHeartBox(b); };
   const [flyingImage, setFlyingImage] = useState<string | null>(null);
   const flight = useRef(new Animated.Value(0)).current;
   const heartPulse = useRef(new Animated.Value(1)).current;
 
   const flyToHeart = (image?: string) => {
-    if (!image || !heartBox) return;
+    // Read through the ref, never the state: see the note on heartBoxRef.
+    if (!image || !heartBoxRef.current) return;
     setFlyingImage(image);
     flight.setValue(0);
     Animated.timing(flight, {
       toValue: 1,
-      duration: 320,
+      duration: 460, // slow enough to follow with your eye
       easing: Easing.in(Easing.cubic), // gathers speed as it arrives
       useNativeDriver: true,
     }).start(() => {
       setFlyingImage(null);
       Animated.sequence([
-        Animated.spring(heartPulse, { toValue: 1.35, friction: 3, useNativeDriver: true }),
+        // Big enough to catch the eye on a badge this small. 1.35 was chosen
+        // for a card and looked like a rendering wobble up here.
+        Animated.spring(heartPulse, { toValue: 1.5, friction: 3, useNativeDriver: true }),
         Animated.spring(heartPulse, { toValue: 1, friction: 4, useNativeDriver: true }),
       ]).start();
     });
@@ -361,7 +375,7 @@ export default function DiscoverScreen() {
           // Measured rather than assumed: this is where a liked card flies to,
           // and onLayout on a direct child of the header reports coordinates
           // in the same space the flying view is positioned in.
-          onLayout={e => setHeartBox(e.nativeEvent.layout)}
+          onLayout={e => rememberHeart(e.nativeEvent.layout)}
         >
           <Animated.Text style={[styles.likedBadgeText, { transform: [{ scale: heartPulse }] }]}>
             ❤️ {favorites.length}
@@ -581,7 +595,11 @@ export default function DiscoverScreen() {
           ]}
         >
           <Text style={styles.hintFingerIcon}>👆</Text>
-          <Text style={styles.hintFingerText}>Swipe ❤ or ✕</Text>
+          <Text style={styles.hintFingerTitle}>Swipe the card</Text>
+          <View style={styles.hintFingerLegend}>
+            <Text style={styles.hintFingerSide}>← ✕ skip</Text>
+            <Text style={styles.hintFingerSide}>save ❤ →</Text>
+          </View>
         </Animated.View>
       )}
 
@@ -618,16 +636,22 @@ const styles = StyleSheet.create({
   hintFinger: {
     position: 'absolute',
     alignSelf: 'center',
-    bottom: height * 0.22,
+    bottom: height * 0.19,
     alignItems: 'center',
-    gap: 2,
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    borderRadius: 999,
-    backgroundColor: 'rgba(14, 26, 43, 0.72)',
+    gap: 4,
+    paddingHorizontal: 22,
+    paddingVertical: 16,
+    borderRadius: 24,
+    backgroundColor: 'rgba(14, 26, 43, 0.86)',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.14)',
   },
-  hintFingerIcon: { fontSize: 26 },
-  hintFingerText: { fontSize: 11, color: '#FFFFFF', fontWeight: '700', letterSpacing: 0.3 },
+  hintFingerIcon: { fontSize: 46 },
+  hintFingerTitle: { fontSize: 16, color: '#FFFFFF', fontWeight: '800', letterSpacing: 0.2 },
+  // Both directions side by side, in the order they sit on screen, so the
+  // legend reads as a map of the gesture rather than a list of two options.
+  hintFingerLegend: { flexDirection: 'row', gap: 18, marginTop: 2 },
+  hintFingerSide: { fontSize: 13, color: 'rgba(255, 255, 255, 0.82)', fontWeight: '600' },
 
   flyer: {
     position: 'absolute',
