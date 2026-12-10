@@ -166,6 +166,13 @@ Deno.serve(async (req) => {
         .eq('user_id', userId)
         .eq('scope', 'platform')
         .is('creator_id', null)
+        // order + limit before maybeSingle, because maybeSingle ERRORS on
+        // more than one row rather than returning the first. The error was
+        // swallowed, `data` came back null, this concluded there was no row
+        // and inserted another — so the second duplicate guaranteed a third.
+        // Eight rows for one account, one per day, before anyone noticed.
+        .order('updated_at', { ascending: false })
+        .limit(1)
         .maybeSingle();
       if (existing) {
         await supabase.from('entitlements').update(row).eq('id', existing.id);

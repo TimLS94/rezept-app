@@ -140,7 +140,7 @@ Deno.serve(async (req: Request) => {
       updated_at: new Date().toISOString(),
     };
     const { data: existing } = await admin0.from('entitlements')
-      .select('id').eq('user_id', user.id).eq('scope', 'platform').is('creator_id', null).maybeSingle();
+      .select('id').eq('user_id', user.id).eq('scope', 'platform').is('creator_id', null).order('updated_at', { ascending: false }).limit(1).maybeSingle();
     if (existing) await admin0.from('entitlements').update(row).eq('id', existing.id);
     else await admin0.from('entitlements').insert(row);
     return json({ ok: true, dev: true });
@@ -185,7 +185,7 @@ Deno.serve(async (req: Request) => {
       updated_at: new Date().toISOString(),
     };
     const { data: existing } = await admin.from('entitlements')
-      .select('id').eq('user_id', user.id).eq('scope', 'platform').is('creator_id', null).maybeSingle();
+      .select('id').eq('user_id', user.id).eq('scope', 'platform').is('creator_id', null).order('updated_at', { ascending: false }).limit(1).maybeSingle();
     if (existing) await admin.from('entitlements').update(row).eq('id', existing.id);
     else await admin.from('entitlements').insert(row);
 
