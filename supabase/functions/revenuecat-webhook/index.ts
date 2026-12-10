@@ -67,8 +67,17 @@ Deno.serve(async (req) => {
   // direct earnings computed to zero while the money sat in a pool that
   // pool_share_bps holds at 0%. Nothing failed and no row was missing — the
   // payout was simply always $0.00.
+  //
+  // Sandbox events are never attributed, and that filter was missing here
+  // while verify-purchase had it. run_payouts() has no notion of environment:
+  // it sums net_cents for whoever a row names. A TestFlight membership — a
+  // sandbox month, renewing every few minutes, charging nobody — would have
+  // computed as real money owed to a real creator. The same trap this file's
+  // companion, backfill_creator_attribution.sql, was written to avoid.
+  const isSandbox = String(e.environment ?? '').toUpperCase() === 'SANDBOX';
+
   let creatorId: string | null = null;
-  if (isCreatorSub && userId) {
+  if (isCreatorSub && userId && !isSandbox) {
     const { data: ent } = await supabase
       .from('entitlements')
       .select('creator_id')
