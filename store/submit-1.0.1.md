@@ -73,10 +73,14 @@ Six minutes of build time removes the whole question.
 
     Also in this version:
     • Swiping in Discover shows you how it works, and a recipe you like
-      visibly lands in your favourites.
+      visibly lands in your favorites.
     • Imported recipes keep their pictures. They used to point at the
       source, which eventually went away.
-    • Premium is free for the first three months.
+    • Premium is free for your first three months, then $2.99 a month.
+
+Release notes outlive the offer they advertise. The introductory offer is
+available to new subscribers until 2027-03-01; after that this line is a
+claim nobody can act on, and the next version's notes should drop it.
 
 ## Afterwards
 

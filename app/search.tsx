@@ -45,7 +45,17 @@ export default function SearchScreen() {
       .from('profiles')
       .select('id, full_name, username, avatar_url, bio')
       .eq('is_creator', true);
-    if (data) setCreators(data);
+    if (!data) return;
+    // A creator needs a name to be worth listing. Not a picture — an empty
+    // avatar beside a real name reads as somebody who has not got round to it,
+    // which is true and fine. A row with neither reads as a bug, and it was
+    // one: the card fell back to the literal word "Creator", so an account
+    // that was given the role and never filled anything in appeared in search
+    // as a blank circle labelled with the name of its own category.
+    //
+    // Filtered here rather than in the query because "" and NULL both have to
+    // go, and PostgREST expresses that far less legibly than this does.
+    setCreators(data.filter(c => (c.full_name?.trim() || c.username?.trim())));
   };
 
   const toggleFilter = (tag: string) => {
@@ -218,7 +228,10 @@ export default function SearchScreen() {
                   size={48}
                 />
                 <View style={styles.creatorInfo}>
-                  <Text style={styles.creatorName}>{creator.full_name || 'Creator'}</Text>
+                  {/* No placeholder. loadCreators guarantees one of the two
+                      exists, and a fallback that cannot be reached is an
+                      invitation for the blank card to come back. */}
+                  <Text style={styles.creatorName}>{creator.full_name?.trim() || creator.username}</Text>
                   {creator.username && (
                     <Text style={styles.creatorHandle}>@{creator.username}</Text>
                   )}
