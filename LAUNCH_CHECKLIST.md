@@ -431,6 +431,20 @@ Redone afterwards by the recipient:
       → Not a toggle anyone will remember forever. Worth replacing with
         something that allows sandbox purchases only for named accounts, so
         there is nothing to switch.
+      → **It only does half of what its name says, confirmed live 2026-12-10.**
+        The flag sits in verify-purchase alone. revenuecat-webhook never looks
+        at the environment and writes the entitlement regardless, so with the
+        flag OFF a sandbox purchase still shows `sandbox_purchase_refused` in
+        the app and still unlocks a minute later. Observed exactly that way.
+      → Deliberately not fixed. Only a TestFlight or development build can
+        make a sandbox purchase at all — an App Store build cannot opt into
+        the sandbox — so the exposure is limited to people invited to test,
+        who would mostly be comped anyway. Three lines in the webhook against
+        a deploy on the path every real purchase unlocks through: the risk at
+        the site is smaller than the risk of the repair.
+      → What matters is that nobody later reads "the flag is off" as "sandbox
+        purchases cannot grant access". They can. If external testers ever
+        become people who should not have Premium, close it then.
 - [ ] `STRIPE_SECRET_KEY` is unset; Karley's account has
       `payouts_enabled: false`.
 - [ ] 29 imported recipes have dead Instagram image URLs. Unrecoverable — the
