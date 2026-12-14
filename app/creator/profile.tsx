@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import Avatar from '../../components/Avatar';
 import { View, Text, StyleSheet, TouchableOpacity, ScrollView, TextInput, Image, Alert, ActivityIndicator } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { useAuth } from '../../lib/auth';
 import { pickAndUploadImage } from '../../lib/storage';
@@ -125,7 +126,7 @@ export default function EditCreatorProfileScreen() {
 
         <Text style={styles.groupLabel}>Links & socials</Text>
 
-        <Field label="📸 Instagram">
+        <Field label="Instagram" icon="logo-instagram" iconColor="#C13584">
           <TextInput
             style={styles.input}
             value={profile.instagramUrl}
@@ -138,7 +139,7 @@ export default function EditCreatorProfileScreen() {
           />
         </Field>
 
-        <Field label="🎵 TikTok">
+        <Field label="TikTok" icon="logo-tiktok" iconColor="#111111">
           <TextInput
             style={styles.input}
             value={profile.tiktokUrl}
@@ -151,7 +152,7 @@ export default function EditCreatorProfileScreen() {
           />
         </Field>
 
-        <Field label="🌐 Website">
+        <Field label="Website" icon="globe-outline" iconColor="#0D2B63">
           <TextInput
             style={styles.input}
             value={profile.website}
@@ -290,10 +291,31 @@ function FeeRows({ cents, per }: { cents: number; per: string }) {
   );
 }
 
-function Field({ label, children }: { label: string; children: React.ReactNode }) {
+function Field({
+  label,
+  icon,
+  iconColor,
+  children,
+}: {
+  label: string;
+  /** A real logo where one exists. 📸 is a camera and 🎵 is a note; neither
+   *  is the platform it was standing in for, and the public profile stopped
+   *  using them — the field a creator fills in should match the button a
+   *  reader taps. */
+  icon?: keyof typeof Ionicons.glyphMap;
+  iconColor?: string;
+  children: React.ReactNode;
+}) {
   return (
     <View style={styles.field}>
-      <Text style={styles.label}>{label}</Text>
+      {icon ? (
+        <View style={styles.labelRow}>
+          <Ionicons name={icon} size={15} color={iconColor ?? '#333'} />
+          <Text style={[styles.label, styles.labelInline]}>{label}</Text>
+        </View>
+      ) : (
+        <Text style={styles.label}>{label}</Text>
+      )}
       {children}
     </View>
   );
@@ -327,6 +349,8 @@ const styles = StyleSheet.create({
 
   field: { marginBottom: 18 },
   label: { fontSize: 14, fontWeight: '600', color: '#333', marginBottom: 8 },
+  labelRow: { flexDirection: "row", alignItems: "center", gap: 6, marginBottom: 8 },
+  labelInline: { marginBottom: 0 },
   input: { backgroundColor: '#FFF', borderRadius: 12, padding: 14, fontSize: 15, borderWidth: 1, borderColor: '#E0E0E0' },
   textArea: { minHeight: 100, paddingTop: 12 },
   hint: { fontSize: 12, color: '#999', marginTop: 6 },
