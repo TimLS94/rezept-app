@@ -254,9 +254,18 @@ export default function SettingsScreen() {
   };
 
   const confirmDelete = () => {
+    // A creator is told more, because deleting their account reaches people
+    // who are not in the room. The old text listed what the account loses and
+    // said nothing about what anyone else does.
     Alert.alert(
       'Delete Account',
-      'This permanently deletes your account, family members, shopping list and uploaded recipes. This cannot be undone.',
+      isCreator
+        ? 'This permanently deletes your account, family members, shopping list and your published recipes.\n\n'
+          + 'People who bought a recipe keep their copy. People who pay for a membership lose access immediately — '
+          + 'and Apple keeps charging them until they cancel it themselves. We cannot cancel it for them, so tell '
+          + 'them before you do this.\n\n'
+          + 'This cannot be undone.'
+        : 'This permanently deletes your account, family members, shopping list and uploaded recipes. This cannot be undone.',
       [
         { text: 'Cancel', style: 'cancel' },
         { text: 'Delete', style: 'destructive', onPress: deleteAccount },
@@ -265,13 +274,40 @@ export default function SettingsScreen() {
   };
 
   const deleteAccount = async () => {
-    const { error } = await supabase.rpc('delete_account');
+    const { data, error } = await supabase.rpc('delete_account');
     if (error) {
       Alert.alert('Could not delete account', error.message);
       return;
     }
+
+    // delete_account() used to return void and now answers. An older database
+    // still returns null, which is the success it always was.
+    if (data && data.ok === false) {
+      if (data.error === 'payout_pending') {
+        const owed = `$${(((data.net_cents as number) ?? 0) / 100).toFixed(2)}`;
+        Alert.alert(
+          'You are owed money',
+          `${owed} has been worked out for you and not paid yet. Deleting now would delete the record of it along with the account.\n\n`
+            + 'Write to legal@spoondrop.app and we will settle it first.',
+        );
+        return;
+      }
+      Alert.alert('Could not delete account', String(data.error ?? 'unknown'));
+      return;
+    }
+
+    const members = Number(data?.members_affected ?? 0);
     await supabase.auth.signOut();
     router.replace('/login');
+    if (members > 0) {
+      // After the redirect on purpose: it is the last thing they see, and it
+      // is about other people rather than about them.
+      Alert.alert(
+        'Your members have lost access',
+        `${members} ${members === 1 ? 'person was' : 'people were'} paying for a membership to you. `
+          + 'Apple will keep charging them until they cancel it themselves. Please let them know.',
+      );
+    }
   };
 
   if (loading) {
