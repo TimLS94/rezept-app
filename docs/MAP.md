@@ -158,8 +158,8 @@ a year, which is when tax forms start, not when transfers get tedious.
 
 - **No channel to reach a user.** No push, no outbound email. When a creator
   leaves, their paying members can only be told by the creator.
-- **29 recipes point at expired Instagram image URLs.** New imports copy the
-  image into our own storage; those 29 are unrecoverable.
+- ~~29 recipes point at expired Instagram image URLs.~~ Checked 2026-12-14:
+  all 105 recipe images are in our own storage, none point outside it.
 - **The EAS submit API key belongs to the old Apple team.** `eas submit`
   fails; uploads go through Apple's Transporter until it is replaced.
 - **`ALLOW_SANDBOX_PURCHASES` only half works.** It gates `verify-purchase`;

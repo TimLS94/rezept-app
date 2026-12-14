@@ -447,8 +447,20 @@ Redone afterwards by the recipient:
         become people who should not have Premium, close it then.
 - [ ] `STRIPE_SECRET_KEY` is unset; Karley's account has
       `payouts_enabled: false`.
-- [ ] 29 imported recipes have dead Instagram image URLs. Unrecoverable — the
-      source URL was never stored — so they need re-importing or new photos.
+- [x] **29 imported recipes have dead Instagram image URLs — gone, checked
+      2026-12-14.** Every one of the 105 recipes that has an image now points
+      at our own storage; nothing points outside it:
+
+          select split_part(split_part(image_url, '://', 2), '/', 1) as host,
+                 count(*)
+          from public.recipes where image_url is not null group by 1;
+          -- one row: lcjnrpakgyxlagbdigmz.supabase.co, 105
+
+      They were re-imported or re-photographed at some point and nobody wrote
+      it down, so the entry outlived the problem — the fourth finding this
+      week that was already fixed. New imports cannot recreate it:
+      app/creator/import.tsx copies the thumbnail in through
+      uploadImageFromUrl() rather than linking to it.
 - [ ] The creator application flow (apply → admin approves → role changes) has
       never been run end to end.
 
