@@ -106,7 +106,7 @@ checked in December. Verify before relying on any of them.
 | Dashboard v2 | `monitoring_v2.sql` | ✅ run 2026-12-09. `admin_health_v2()`; the app falls back to `admin_health()` |
 | Admin creator tools | `admin_creator_tools.sql` | ✅ run 2026-12-10 |
 | Payout clearing | `payout_clearing.sql` | ✅ run 2026-12-10 |
-| Creator-safe deletion | `delete_account_creator_safe.sql` | ⬜ **not run yet** |
+| Creator-safe deletion | `delete_account_creator_safe.sql` | ✅ run 2026-12-14. `select pg_get_function_result('public.delete_account'::regproc)` → **jsonb** |
 | Recipe takedown without deletion | `recipe_active.sql` | `is_active` column on recipes |
 | Paid content gate | `get_recipe_full.sql` | Server-side; the client gate alone is not the gate |
 
