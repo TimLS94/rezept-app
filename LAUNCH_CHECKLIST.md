@@ -448,13 +448,16 @@ Redone afterwards by the recipient:
 - [ ] `STRIPE_SECRET_KEY` is unset; Karley's account has
       `payouts_enabled: false`.
 - [x] **29 imported recipes have dead Instagram image URLs — gone, checked
-      2026-12-14.** Every one of the 105 recipes that has an image now points
-      at our own storage; nothing points outside it:
+      2026-12-14.** All 105 recipes have an image, every one of them in our
+      own storage. Nothing points outside it and nothing is missing one:
 
           select split_part(split_part(image_url, '://', 2), '/', 1) as host,
                  count(*)
           from public.recipes where image_url is not null group by 1;
           -- one row: lcjnrpakgyxlagbdigmz.supabase.co, 105
+
+          select count(*) from public.recipes
+          where image_url is null or btrim(image_url) = .., -- 0
 
       They were re-imported or re-photographed at some point and nobody wrote
       it down, so the entry outlived the problem — the fourth finding this
