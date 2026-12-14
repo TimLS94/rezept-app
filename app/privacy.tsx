@@ -55,8 +55,8 @@ export default function PrivacyPolicyScreen() {
         <Text style={styles.paragraph}>
           We use the following third-party services:{'\n\n'}
           • <Text style={styles.bold}>Supabase</Text> - Authentication and data storage{'\n'}
-          • <Text style={styles.bold}>Google</Text> - OAuth sign-in, Gemini AI for recipe extraction{'\n'}
-          • <Text style={styles.bold}>Groq/OpenAI</Text> - AI recipe extraction (optional){'\n'}
+          • <Text style={styles.bold}>Google</Text> - OAuth sign-in, and Gemini AI, which reads what you hand it: photos of your fridge, screenshots and text you import, videos you bring in, and your ingredient list when you ask for recipe ideas. It receives that and nothing else — not your name, not your email, not the rest of your cookbook{'\n'}
+          • <Text style={styles.bold}>Groq</Text> - the same recipe extraction for plain text, used only when Gemini cannot be reached{'\n'}
           • <Text style={styles.bold}>RevenueCat</Text> - Purchases. Receives an identifier for you and what you bought, so the app knows what you have access to. Signed in, that identifier is your account id. Browsing without an account, it is a random one RevenueCat generates the first time a price has to be shown to you — which happens whether or not you ever buy anything{'\n'}
           • <Text style={styles.bold}>Bright Data</Text> - Reads a public Instagram post when a creator imports one by link{'\n'}
           • <Text style={styles.bold}>Stripe</Text> - Creator payouts only. Bank details are entered on Stripe's own pages and never reach us{'\n\n'}
