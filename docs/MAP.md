@@ -1,0 +1,165 @@
+# Map
+
+**Read this before building anything. Update it in the same commit as the change, never afterwards.**
+
+This file exists because searching a codebase answers only the question you
+thought to ask. In one week that produced three confident, wrong claims: that
+there was no creator profile editor, that deleting a creator destroyed other
+people's purchases, and that the privacy policy omitted three processors. All
+three were already handled. Nobody had written down that they were.
+
+It says *what exists and where*. It does not say *why* — the why lives in the
+comment at the top of the file that does the thing, and duplicating it here
+would create two versions that disagree within a month.
+
+---
+
+## What this is
+
+SpoonDrop. Recipe discovery, meal planning and a creator marketplace.
+
+| | |
+|---|---|
+| App | Expo SDK 54, React Native, expo-router |
+| Backend | Supabase, project `lcjnrpakgyxlagbdigmz`, region us-west-1 |
+| Purchases | RevenueCat → App Store |
+| Website | `website/`, served by Netlify at spoondrop.app |
+| Store | Live since 2026-11-15. US only. Bundle `com.spoondrop.app` |
+| Publisher | Lion Lane LLC (Apple Team `886W9YK4YX`) since 2026-12-05 |
+
+Runtime versions matter: an OTA update reaches only builds whose
+`runtimeVersion` matches, and `app.json` derives it from `version`. 1.0.1 is
+what is in the store, so publishing to that runtime now reaches real users.
+
+---
+
+## Screens
+
+| Route | File | What it is |
+|---|---|---|
+| `/(tabs)/home` | `app/(tabs)/home.tsx` | One suggestion for tonight, search, shortcuts |
+| `/(tabs)/discover` | `app/(tabs)/discover.tsx` | Swipe stack. Tap the photo to open a recipe |
+| `/(tabs)/cookbook` | `app/(tabs)/cookbook.tsx` | Saved, bought and imported recipes |
+| `/(tabs)/budget` | `app/(tabs)/budget.tsx` | The **Planner**. Named budget because budgeting was the plan; `FEATURES.budget` is off |
+| `/(tabs)/shopping` | `app/(tabs)/shopping.tsx` | One list, by category or by recipe |
+| `/(tabs)/creator` | `app/(tabs)/creator.tsx` | **Studio**. Creator/admin only |
+| `/(tabs)/profile` | `app/(tabs)/profile.tsx` | The consumer's own profile |
+| `/recipe/[id]` | `app/recipe/[id].tsx` | A recipe, cook mode, add to list |
+| `/creator/[handle]` | `app/creator/[handle].tsx` | A creator's public page, membership, social links |
+| `/creator/profile` | `app/creator/profile.tsx` | **The creator profile editor.** Name, handle, bio, avatar, the three links, prices |
+| `/creator/upload` | `app/creator/upload.tsx` | Write a recipe by hand |
+| `/creator/import` | `app/creator/import.tsx` | Import from a link, video, screenshots or text |
+| `/creator/earnings` | `app/creator/earnings.tsx` | This month's estimate and past payouts |
+| `/fridge` | `app/fridge.tsx` | Fridge scan, three shelves |
+| `/settings` | `app/settings.tsx` | Email, password, export, delete account, admin link |
+| `/admin` | `app/admin.tsx` | Dashboard, creators, payouts, applications, reports |
+| `/privacy`, `/terms`, `/imprint` | `app/*.tsx` | Legal text. `website/privacy.html` and `terms.html` are **generated from these** by `website/_generate.py` |
+
+---
+
+## Feature flags — `lib/features.ts`
+
+| Flag | State | Effect |
+|---|---|---|
+| `budget` | **off** | Planner stays a pure weekly plan, no costs |
+| `partnerCheckout` | **off** | Instacart/Walmart export options show "coming soon" |
+| `creatorInstagramImport` | **on** | Instagram link import, creators only, for App Review 5.2.2 |
+| `publicRecipeUploads` | **off** | Only creator/admin may upload |
+| `payments` | **unused** | Stale. Payments work; nothing reads this flag |
+
+---
+
+## Server — `supabase/functions/`
+
+| Function | Called by | Notes |
+|---|---|---|
+| `ai-gateway` | the app | All AI. Gemini 2.5 Flash; Groq Llama 3.3 as a text-only fallback. Keys live here, never in the app |
+| `verify-purchase` | the app, after a purchase | Asks RevenueCat what was really bought, then writes the entitlement |
+| `revenuecat-webhook` | RevenueCat | Renewals, expiries, refunds. **`verify_jwt = false`** — it carries its own shared secret, declared in `supabase/config.toml` |
+| `sync-entitlements` | the app | Re-checks one account's entitlement |
+| `extract-video-recipe` | the app | Video → recipe |
+| `instacart-list` | nothing yet | Built, no API key, gated behind `partnerCheckout` |
+| `stripe-connect` | the app | Returns `not_configured` until `STRIPE_SECRET_KEY` is set. It is not set |
+| `admin` | nothing | A web dashboard that cannot work: Supabase serves edge-function HTML as text/plain |
+| `alerts` | pg_cron | Hourly health alerts |
+| `share` | share links | Public recipe share pages |
+
+**Secrets** (`npx supabase secrets list`): Gemini, Groq, Bright Data, RapidAPI,
+RevenueCat (key + webhook secret). `ALLOW_SANDBOX_PURCHASES` is set **only
+while a build is in App Review** and unset afterwards.
+
+---
+
+## Database: what is actually live
+
+`supabase/` holds 73 SQL files and **the filename tells you nothing about
+whether it has been run.** Two of these were assumed live for weeks and only
+checked in December. Verify before relying on any of them.
+
+| What | File | Confirm it is live |
+|---|---|---|
+| Schema (source of truth) | `reset_and_rebuild.sql` | Rebuilt 2026-07-27. `supabase/migrations/` is historical and inconsistent — do not trust it |
+| Self-grant hole closed (SD-01) | `revoke_self_grants.sql` | `select has_function_privilege('authenticated','public.grant_platform_entitlement(text,int)','execute')` → must be **false**. ✅ verified 2026-12-09 |
+| Purchases survive deletion | `purchases_survive_deletion.sql` | ✅ verified 2026-12-14: snapshot column present, FK is 'n' (set null) |
+| Expired access is revoked | `expire_entitlements.sql` | ✅ run 2026-12-10, plus hourly `pg_cron` job `spoondrop-expire-entitlements` |
+| One platform entitlement per account | `one_entitlement_per_scope.sql` | ✅ run 2026-12-10. Index `entitlements_one_per_scope` |
+| Dashboard v2 | `monitoring_v2.sql` | ✅ run 2026-12-09. `admin_health_v2()`; the app falls back to `admin_health()` |
+| Admin creator tools | `admin_creator_tools.sql` | ✅ run 2026-12-10 |
+| Payout clearing | `payout_clearing.sql` | ✅ run 2026-12-10 |
+| Creator-safe deletion | `delete_account_creator_safe.sql` | ⬜ **not run yet** |
+| Recipe takedown without deletion | `recipe_active.sql` | `is_active` column on recipes |
+| Paid content gate | `get_recipe_full.sql` | Server-side; the client gate alone is not the gate |
+
+**A thing to know before adding a column to `recipes`:** `select` was revoked
+wholesale by `lock_recipe_content.sql` and is granted column by column since. A
+query naming an ungranted column fails **entirely**, taking every other column
+with it — so a new column is invisible until it is granted, and adding one to a
+shared column list blanks every recipe list in the app.
+
+---
+
+## Money
+
+| Product | Price | Notes |
+|---|---|---|
+| `spoondrop_premium_monthly` | $2.99/mo | **3 months free** for new subscribers until 2027-03-01 |
+| `spoondrop_premium_yearly` | $29.99/yr | No introductory offer |
+| `recipe_credit_099` … `_999` | $0.99–$9.99 | Consumables. The retired `recipe_unlock_*` ids must never be reused |
+| `creator_sub_299` … `_1499` | $2.99–$14.99/mo | One creator each |
+
+Split: Apple takes 15% (Small Business Program), the platform 25% of the
+remainder, the creator keeps 75%. $4.99 → $0.75 → $4.24 → $1.06 → **$3.18**.
+
+Payouts are manual. `run_payouts('YYYY-MM-01')` in the SQL editor closes a
+month; the admin dashboard records that it was paid. Stripe Connect is
+deliberately unbuilt — the trigger to build it is a creator approaching $600
+a year, which is when tax forms start, not when transfers get tedious.
+
+---
+
+## Where the truth lives
+
+| Question | Answer |
+|---|---|
+| What exists and where | here |
+| Why it is built that way | the comment at the top of that file |
+| What is broken or undecided | `LAUNCH_CHECKLIST.md` |
+| What the security audit found | `SECURITY_AUDIT.md` |
+| How to submit a release | `store/submit-1.0.1.md` |
+| Why the website is shaped that way | `website/README.md` |
+
+---
+
+## Known gaps
+
+- **No channel to reach a user.** No push, no outbound email. When a creator
+  leaves, their paying members can only be told by the creator.
+- **29 recipes point at expired Instagram image URLs.** New imports copy the
+  image into our own storage; those 29 are unrecoverable.
+- **The EAS submit API key belongs to the old Apple team.** `eas submit`
+  fails; uploads go through Apple's Transporter until it is replaced.
+- **`ALLOW_SANDBOX_PURCHASES` only half works.** It gates `verify-purchase`;
+  `revenuecat-webhook` writes the entitlement regardless. Left as is — only a
+  TestFlight or development build can make a sandbox purchase.
+- **No staging database.** Everything is run against production, with a
+  look-before-you-write query ahead of anything destructive.

@@ -97,6 +97,39 @@ grant execute on function public.delete_account() to authenticated;
 
 commit;
 
+-- ── Undo ───────────────────────────────────────────────────────────────────
+-- This replaces one function and touches no table, no column and no row, so
+-- going back is replacing it again with what was there before:
+--
+--   begin;
+--   drop function if exists public.delete_account();
+--   create function public.delete_account()
+--   returns void language plpgsql security definer set search_path = public as $$
+--   begin
+--     if auth.uid() is null then
+--       raise exception 'not signed in' using errcode = '28000';
+--     end if;
+--     delete from public.recipes where influencer_id = auth.uid();
+--     delete from auth.users where id = auth.uid();
+--   end; $$;
+--   revoke all on function public.delete_account() from public, anon;
+--   grant execute on function public.delete_account() to authenticated;
+--   commit;
+--
+-- ── Order it against the app release ───────────────────────────────────────
+-- The return type goes from void to jsonb. A client that ignores the return
+-- value is unaffected, and the old one does: it reads `error` and nothing
+-- else, so a successful deletion behaves exactly as before.
+--
+-- The refusal is the case to think about. When this function declines because
+-- a payout is pending it returns {ok:false} WITHOUT raising, so an old client
+-- sees no error, signs out, and tells somebody their account is gone when it
+-- is not. Ship the app update first, then run this.
+--
+-- That path cannot fire before run_payouts() has written a pending row, which
+-- is January at the earliest — so the window is wide. It is still the wrong
+-- way round.
+--
 -- ── Still unsolved, and not solvable here ──────────────────────────────────
 -- A member whose creator has left keeps being billed by Apple until they
 -- cancel it themselves. We cannot cancel a store subscription on somebody's
