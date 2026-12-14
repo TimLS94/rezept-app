@@ -34,7 +34,7 @@
 
 export type SupportCode = 'T-0001' | 'T-0002' | 'T-0003' | 'T-0004' | 'T-0005';
 
-const SUPPORT_EMAIL = 'support@spoondrop.app';
+const SUPPORT_EMAIL = 'team@spoondrop.app';
 
 /**
  * The sentence a user sees. Deliberately says nothing about the cause: what

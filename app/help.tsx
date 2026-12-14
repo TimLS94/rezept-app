@@ -54,7 +54,7 @@ export default function HelpScreen() {
         <Text style={styles.section}>Still stuck?</Text>
         <TouchableOpacity
           style={styles.contact}
-          onPress={() => Linking.openURL('mailto:support@spoondrop.app?subject=SpoonDrop%20support')}
+          onPress={() => Linking.openURL('mailto:team@spoondrop.app?subject=SpoonDrop%20support')}
         >
           <Text style={styles.contactText}>✉️  Email support</Text>
         </TouchableOpacity>

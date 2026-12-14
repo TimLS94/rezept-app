@@ -47,13 +47,13 @@ export default function ImprintScreen() {
         <Text style={styles.sectionTitle}>Contact</Text>
         <Text style={styles.paragraph}>
           Email:{' '}
-          <Text style={styles.link} onPress={() => Linking.openURL('mailto:legal@spoondrop.app')}>
-            legal@spoondrop.app
+          <Text style={styles.link} onPress={() => Linking.openURL('mailto:team@spoondrop.app')}>
+            team@spoondrop.app
           </Text>
           {'\n\n'}
           For support:{' '}
-          <Text style={styles.link} onPress={() => Linking.openURL('mailto:support@spoondrop.app')}>
-            support@spoondrop.app
+          <Text style={styles.link} onPress={() => Linking.openURL('mailto:team@spoondrop.app')}>
+            team@spoondrop.app
           </Text>
         </Text>
 

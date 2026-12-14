@@ -47,7 +47,7 @@ be confirmed.
 Review notes (paste into the version page, replacing whatever is there):
 
     Demo account (consumer):
-      email: apple.review@spoondrop.app
+      email: apple.team@spoondrop.app
       password: SpoonDrop-Review-2025
 
     You may also sign in with Apple; both work.

@@ -113,7 +113,7 @@ export default function PrivacyPolicyScreen() {
         <Text style={styles.sectionTitle}>11. Contact Us</Text>
         <Text style={styles.paragraph}>
           If you have questions about this Privacy Policy, please contact us at:{'\n\n'}
-          Email: privacy@spoondrop.app{'\n\n'}
+          Email: team@spoondrop.app{'\n\n'}
           Lion Lane LLC{'\n'}
           24 N Chenango St{'\n'}
           Greene, NY 13778{'\n'}

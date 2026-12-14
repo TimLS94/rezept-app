@@ -49,7 +49,7 @@ export async function reportRecipe(
     // showing somebody a Postgres error about a missing function.
     return {
       error: /report_content/.test(error.message)
-        ? 'Reporting is not available yet. Please write to legal@spoondrop.app.'
+        ? 'Reporting is not available yet. Please write to team@spoondrop.app.'
         : error.message,
     };
   }
@@ -59,7 +59,7 @@ export async function reportRecipe(
         data?.error === 'not_signed_in'
           ? 'Please sign in to report a recipe.'
           : data?.error === 'rate_limited'
-            ? 'That is a lot of reports for one day. Write to legal@spoondrop.app and we will look properly.'
+            ? 'That is a lot of reports for one day. Write to team@spoondrop.app and we will look properly.'
             : 'Could not send that. Try again in a moment.',
     };
   }

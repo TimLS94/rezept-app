@@ -26,7 +26,7 @@ export async function exportMyData(): Promise<{ error?: string }> {
   if (error) {
     return {
       error: /export_my_data/.test(error.message)
-        ? 'Data export is not switched on yet. Please write to privacy@spoondrop.app.'
+        ? 'Data export is not switched on yet. Please write to team@spoondrop.app.'
         : error.message,
     };
   }

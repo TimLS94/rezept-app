@@ -288,7 +288,7 @@ export default function SettingsScreen() {
         Alert.alert(
           'You are owed money',
           `${owed} has been worked out for you and not paid yet. Deleting now would delete the record of it along with the account.\n\n`
-            + 'Write to legal@spoondrop.app and we will settle it first.',
+            + 'Write to team@spoondrop.app and we will settle it first.',
         );
         return;
       }
