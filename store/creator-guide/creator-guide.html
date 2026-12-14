@@ -19,6 +19,34 @@
   body { margin:0; color:var(--ink); background:#fff;
          font:10.5pt/1.55 var(--body); -webkit-print-color-adjust:exact; print-color-adjust:exact; }
 
+  /* On a screen the same file is a page, not a sheet of paper: the @page
+     margins do nothing there, so it would otherwise start hard against the
+     left edge of the window. Print rules are untouched — the PDF built from
+     this file is byte-for-byte what it was. */
+  @media screen {
+    body { background:#FFFBF5; font-size:16px; line-height:1.62; }
+    .doc { max-width:760px; margin:0 auto; background:#fff; padding:46px 52px 40px;
+           border:1px solid var(--line); border-radius:16px;
+           box-shadow:0 24px 60px -40px rgba(22,33,59,.45); }
+    .mark { font-size:24px; }
+    h1 { font-size:46px; }
+    .standfirst { font-size:18px; }
+    .asof { font-size:13.5px; }
+    .eyebrow { font-size:11.5px; }
+    h2 { font-size:28px; }
+    h3 { font-size:17px; }
+    table { font-size:15px; }
+    .box p { font-size:14.5px; }
+    .fine, .end { font-size:13.5px; }
+    section { margin-top:34px; }
+  }
+  @media screen and (max-width:640px) {
+    .doc { margin:0; border:0; border-radius:0; padding:28px max(16px, env(safe-area-inset-left,0px)) 32px; }
+    h1 { font-size:34px; }
+    h2 { font-size:23px; }
+  }
+  @media print { .doc { max-width:none; margin:0; padding:0; border:0; box-shadow:none; } }
+
   /* ── Masthead, page one only ──────────────────────────────────────────── */
   .masthead { border-bottom:3px solid var(--navy); padding-bottom:14px; margin-bottom:22px; }
   .mark { font-family:var(--display); font-size:19pt; letter-spacing:.05em; color:var(--navy); margin:0; }
@@ -67,6 +95,8 @@
   .end p { margin:0 0 4px; }
 </style>
 </head><body>
+
+<div class="doc">
 
 <div class="masthead">
   <p class="mark">SPOON<span>DROP</span></p>
@@ -181,4 +211,5 @@
   <p>Creator guide, 14 December 2026. Supersedes any earlier copy.</p>
 </div>
 
+</div>
 </body></html>

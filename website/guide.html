@@ -12,18 +12,27 @@
   /* Screenshot beside the step it belongs to; stacked under it on a phone.
      The frame reuses the home page's .phone treatment so the two read as one
      site rather than two. */
-  .step { display:grid; grid-template-columns:230px 1fr; gap:38px; align-items:start; padding:34px 0; border-top:1px solid var(--line); }
+  /* A phone screenshot is 1:2.2. At any width that keeps the UI legible it is
+     twice the height of the paragraphs beside it, and the row then grows to
+     the picture, leaving a hole where the text ran out. So the frame is small
+     — it illustrates the step, the prose carries it — and the text column is
+     wide enough to fill the height the frame sets. */
+  .step { display:grid; grid-template-columns:178px 1fr; gap:34px; align-items:start; padding:30px 0; border-top:1px solid var(--line); }
   .step:first-of-type { border-top:0; padding-top:12px; }
   .step > div { min-width:0; }
-  .step h3 { font-size:21px; margin-bottom:10px; }
-  .step p { max-width:52ch; }
-  .frame { background:var(--surface); border:1px solid var(--line); border-radius:26px; padding:10px;
-           box-shadow:0 24px 48px -28px rgba(22,33,59,.4); }
-  .frame img { display:block; width:100%; max-width:100%; border-radius:17px; }
-  .shot-label { font-size:12.5px; color:var(--muted); text-align:center; margin:9px 0 0; }
+  .step h3 { font-size:20px; margin-bottom:10px; }
+  .step p { max-width:58ch; }
+  .frame { background:var(--surface); border:1px solid var(--line); border-radius:20px; padding:7px;
+           box-shadow:0 16px 34px -22px rgba(22,33,59,.45); }
+  /* height:auto is load-bearing. The img carries width/height attributes so
+     the browser reserves the right box before the picture arrives, and
+     without this the 1217 in that attribute wins over the aspect ratio: the
+     frame renders 178px wide and 1217px tall, and the row grows to match. */
+  .frame img { display:block; width:100%; height:auto; max-width:100%; border-radius:14px; }
+  .shot-label { font-size:12px; color:var(--muted); text-align:center; margin:8px 0 0; }
   @media (max-width:760px){
-    .step { grid-template-columns:1fr; gap:20px; }
-    .frame { max-width:250px; margin:0 auto; }
+    .step { grid-template-columns:1fr; gap:18px; }
+    .frame { max-width:200px; margin:0 auto; }
   }
   .box { background:var(--surface); border:1px solid var(--line); border-left:3px solid var(--brand);
          border-radius:14px; padding:17px 19px; margin:20px 0; max-width:60ch; }
