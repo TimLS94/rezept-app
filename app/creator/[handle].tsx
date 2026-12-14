@@ -19,8 +19,42 @@ import {
   TextInput,
 } from 'react-native';
 import { Image } from 'expo-image';
+import { Ionicons } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
-import { Linking } from 'react-native';
+import { Alert as RNAlert, Linking } from 'react-native';
+
+/**
+ * Open a creator's own link.
+ *
+ * Stored however the creator typed it — a full URL, a bare domain, or just an
+ * @handle — so it is normalised here rather than at save time: the rows that
+ * already exist were never normalised, and a profile nobody can open is worse
+ * than one stored untidily.
+ *
+ * A value with a dot or a slash in it is an address. Anything else is a
+ * handle, and only then is the platform's profile URL built around it —
+ * otherwise "instagram.com/x" would become instagram.com/instagram.com/x.
+ */
+async function openSocial(raw: string, kind: 'instagram' | 'tiktok' | 'web') {
+  const v = (raw ?? '').trim();
+  if (!v) return;
+
+  let url = v;
+  if (!/^https?:\/\//i.test(url)) {
+    const handle = url.replace(/^@/, '');
+    url = /[./]/.test(handle)
+      ? `https://${handle}`
+      : kind === 'instagram' ? `https://instagram.com/${handle}`
+      : kind === 'tiktok' ? `https://tiktok.com/@${handle}`
+      : `https://${handle}`;
+  }
+
+  // openURL rejects rather than returning false when nothing can handle the
+  // address, and an unhandled rejection here takes the screen down with it.
+  await Linking.openURL(url).catch(() => {
+    RNAlert.alert('Could not open that link', url);
+  });
+}
 import { supabase } from '../../lib/supabase';
 import { Recipe, DIETARY_TAGS, DietaryTag } from '../../data/recipes';
 import { mapDbRecipe, RECIPE_LIST_COLUMNS } from '../../lib/recipes';
@@ -430,19 +464,40 @@ export default function CreatorProfileScreen() {
           {/* Social Links */}
           {(creator.instagram_url || creator.tiktok_url || creator.website) && (
             <View style={styles.socialRow}>
+              {/* These three had no onPress at all: three buttons that looked
+                  tappable and did nothing. The emoji went with them — 📷 is a
+                  camera, not Instagram, and 🎵 is a note, not TikTok. Each
+                  logo now carries its own brand colour on the app's own grey
+                  circle, which reads as the platform without three saturated
+                  blobs competing with the Follow button above. */}
               {creator.instagram_url && (
-                <TouchableOpacity style={styles.socialButton}>
-                  <Text style={styles.socialIcon}>📷</Text>
+                <TouchableOpacity
+                  style={styles.socialButton}
+                  accessibilityRole="link"
+                  accessibilityLabel={`${creator.full_name || 'This creator'} on Instagram`}
+                  onPress={() => openSocial(creator.instagram_url, 'instagram')}
+                >
+                  <Ionicons name="logo-instagram" size={21} color="#C13584" />
                 </TouchableOpacity>
               )}
               {creator.tiktok_url && (
-                <TouchableOpacity style={styles.socialButton}>
-                  <Text style={styles.socialIcon}>🎵</Text>
+                <TouchableOpacity
+                  style={styles.socialButton}
+                  accessibilityRole="link"
+                  accessibilityLabel={`${creator.full_name || 'This creator'} on TikTok`}
+                  onPress={() => openSocial(creator.tiktok_url, 'tiktok')}
+                >
+                  <Ionicons name="logo-tiktok" size={21} color="#111111" />
                 </TouchableOpacity>
               )}
               {creator.website && (
-                <TouchableOpacity style={styles.socialButton}>
-                  <Text style={styles.socialIcon}>🌐</Text>
+                <TouchableOpacity
+                  style={styles.socialButton}
+                  accessibilityRole="link"
+                  accessibilityLabel={`${creator.full_name || 'This creator'}'s website`}
+                  onPress={() => openSocial(creator.website, 'web')}
+                >
+                  <Ionicons name="globe-outline" size={21} color="#0D2B63" />
                 </TouchableOpacity>
               )}
             </View>
@@ -606,7 +661,9 @@ const styles = StyleSheet.create({
   memberButtonText: { color: '#FFF', fontSize: 14.5, fontWeight: '700' },
   socialRow: { flexDirection: 'row', marginTop: 16, gap: 12 },
   socialButton: { width: 44, height: 44, borderRadius: 22, backgroundColor: '#F5F5F5', justifyContent: 'center', alignItems: 'center' },
-  socialIcon: { fontSize: 20 },
+  // socialIcon sized the emoji that used to sit in these buttons. The icons
+  // carry their own size now, and a style nothing reads is a style somebody
+  // later edits expecting it to do something.
   section: { padding: 20 },
   sectionTitle: { fontSize: 18, fontWeight: '700', color: '#1A1A1A', marginBottom: 16 },
   searchBar: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#FFF', borderRadius: 12, paddingHorizontal: 14, borderWidth: 1, borderColor: '#EEE', marginBottom: 12 },
