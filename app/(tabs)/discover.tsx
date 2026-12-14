@@ -465,17 +465,41 @@ export default function DiscoverScreen() {
                   style={[styles.card, cardStyle, !isTop && styles.cardBehind]}
                   {...(isTop ? panResponder.panHandlers : {})}
                 >
-                  <Image source={{ uri: recipe.image }} style={styles.cardImage} />
-                  <View style={styles.cardOverlay} />
+                  {/* The photo opens the recipe.
+                      Tapping and swiping share this area without fighting:
+                      panResponder only claims the gesture once a finger has
+                      travelled more than 8px sideways, so a tap is never
+                      taken from the button, and a drag that begins on the
+                      photo cancels the press the moment it becomes a swipe.
+                      Only the top card: tapping one of the cards behind it
+                      would open a recipe the reader cannot see. */}
+                  <TouchableOpacity
+                    style={styles.cardImage}
+                    activeOpacity={0.92}
+                    disabled={!isTop}
+                    onPress={() => router.push(`/recipe/${recipe.id}`)}
+                  >
+                    <Image source={{ uri: recipe.image }} style={styles.cardImageFill} />
+                  </TouchableOpacity>
+                  {/* Decoration, and it covered the photo exactly — absolute,
+                      full width, the same 55% height. Without this it ate
+                      every tap meant for the picture underneath. */}
+                  <View style={styles.cardOverlay} pointerEvents="none" />
 
                   {isTop && (
                     <>
+                      {/* Both sit over the photo at zIndex 10 and are purely
+                          a readout of the gesture — invisible at rest, but a
+                          View is still a View, and an invisible one swallows
+                          taps just as well as a visible one. */}
                       <Animated.View
+                        pointerEvents="none"
                         style={[styles.stampBase, styles.likeStamp, { opacity: likeOpacity }]}
                       >
                         <Text style={styles.likeStampText}>LIKE</Text>
                       </Animated.View>
                       <Animated.View
+                        pointerEvents="none"
                         style={[styles.stampBase, styles.skipStamp, { opacity: skipOpacity }]}
                       >
                         <Text style={styles.skipStampText}>SKIP</Text>
@@ -679,7 +703,11 @@ const styles = StyleSheet.create({
   cardArea: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16 },
   card: { position: 'absolute', width: width - 32, height: '92%', borderRadius: 24, backgroundColor: '#16263C', overflow: 'hidden', shadowColor: '#000', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.15, shadowRadius: 12, elevation: 6 },
   cardBehind: { alignSelf: 'center' },
+  // The 55% now lives on the button; the photo fills it. Leaving the
+  // percentage on the image would have measured it against a wrapper with no
+  // height of its own, and the picture would have collapsed to nothing.
   cardImage: { width: '100%', height: '55%' },
+  cardImageFill: { width: '100%', height: '100%' },
   cardOverlay: { position: 'absolute', top: 0, left: 0, right: 0, height: '55%', backgroundColor: 'rgba(0,0,0,0.08)' },
   cardContent: { padding: 20 },
   influencerRow: { flexDirection: 'row', alignItems: 'center', marginBottom: 10 },
