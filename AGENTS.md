@@ -1,8 +1,13 @@
 # Read the map first
 
-`docs/MAP.md` says what exists, where it lives, and which SQL files have
-actually been run against production. Read it before building, before
-claiming a thing does not exist, and before writing a migration.
+`docs/MAP.md` orients: what the system is, which SQL files have actually been
+run against production, the money, the gaps.
+
+`docs/GLOSSARY.md` enumerates: every capability that exists and the file that
+owns it.
+
+Read both before building, before claiming a thing does not exist, and before
+writing a migration.
 
 Searching answers only the question you thought to ask. In one week that
 produced three confident, wrong claims — a screen that existed, a safeguard

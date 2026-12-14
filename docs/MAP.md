@@ -2,6 +2,10 @@
 
 **Read this before building anything. Update it in the same commit as the change, never afterwards.**
 
+Its companion is `docs/GLOSSARY.md`, which lists every capability and the file
+that owns it. This one orients; that one enumerates. Check both before
+concluding something does not exist.
+
 This file exists because searching a codebase answers only the question you
 thought to ask. In one week that produced three confident, wrong claims: that
 there was no creator profile editor, that deleting a creator destroyed other
