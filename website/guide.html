@@ -1,0 +1,329 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Guide · SpoonDrop</title>
+<meta name="description" content="Everything SpoonDrop does, in the order you are likely to need it.">
+<meta property="og:title" content="Guide · SpoonDrop">
+<meta property="og:description" content="Everything SpoonDrop does, in the order you are likely to need it.">
+<meta property="og:type" content="website">
+<link rel="stylesheet" href="/style.css">
+<style>
+  /* Screenshot beside the step it belongs to; stacked under it on a phone.
+     The frame reuses the home page's .phone treatment so the two read as one
+     site rather than two. */
+  .step { display:grid; grid-template-columns:230px 1fr; gap:38px; align-items:start; padding:34px 0; border-top:1px solid var(--line); }
+  .step:first-of-type { border-top:0; padding-top:12px; }
+  .step > div { min-width:0; }
+  .step h3 { font-size:21px; margin-bottom:10px; }
+  .step p { max-width:52ch; }
+  .frame { background:var(--surface); border:1px solid var(--line); border-radius:26px; padding:10px;
+           box-shadow:0 24px 48px -28px rgba(22,33,59,.4); }
+  .frame img { display:block; width:100%; max-width:100%; border-radius:17px; }
+  .shot-label { font-size:12.5px; color:var(--muted); text-align:center; margin:9px 0 0; }
+  @media (max-width:760px){
+    .step { grid-template-columns:1fr; gap:20px; }
+    .frame { max-width:250px; margin:0 auto; }
+  }
+  .box { background:var(--surface); border:1px solid var(--line); border-left:3px solid var(--brand);
+         border-radius:14px; padding:17px 19px; margin:20px 0; max-width:60ch; }
+  .box p { margin:0; font-size:14.7px; color:var(--muted); }
+  .box b { color:var(--ink); }
+  .kbd { display:inline-block; font-weight:600; background:var(--sunk); border:1px solid var(--line);
+         border-radius:7px; padding:1px 7px; font-size:.94em; }
+  .tbl { overflow-x:auto; margin:20px 0; }
+  table { border-collapse:collapse; width:100%; min-width:420px; font-size:15px; }
+  th,td { text-align:left; padding:10px 12px; border-bottom:1px solid var(--line); vertical-align:top; }
+  th { font-size:12px; letter-spacing:.07em; text-transform:uppercase; color:var(--muted); }
+  td.n { font-variant-numeric:tabular-nums; white-space:nowrap; }
+  .toc { display:flex; flex-wrap:wrap; gap:9px; margin:0 0 10px; padding:0; list-style:none; }
+  .toc a { display:inline-block; font-size:13.5px; font-weight:600; text-decoration:none; color:var(--muted);
+           border:1px solid var(--line); border-radius:20px; padding:7px 14px; background:var(--surface); }
+  .toc a:hover { border-color:var(--brand); color:var(--accent); }
+</style>
+</head><body><div class="wrap">
+<header class="site">
+  <a class="mark" href="/">SPOON<span>DROP</span></a>
+  <nav>
+    <a href="/guide">Guide</a>
+    <a href="/support">Support</a>
+    <a href="/privacy">Privacy</a>
+    <a href="/terms">Terms</a>
+    <a href="/imprint">Legal notice</a>
+  </nav>
+</header>
+
+<h1>The guide</h1>
+<p class="lede">Everything SpoonDrop does, in the order you are likely to need it. You can use most of it without an account — signing in is what lets the app remember you across devices.</p>
+
+<ul class="toc">
+  <li><a href="#tonight">Tonight</a></li>
+  <li><a href="#fridge">Scan your fridge</a></li>
+  <li><a href="#find">Find something</a></li>
+  <li><a href="#cook">Cook it</a></li>
+  <li><a href="#week">Plan the week</a></li>
+  <li><a href="#shop">The shopping list</a></li>
+  <li><a href="#yours">Your cookbook</a></li>
+  <li><a href="#you">Your household</a></li>
+  <li><a href="#price">What it costs</a></li>
+  <li><a href="#account">Your account</a></li>
+</ul>
+
+<!-- ══════════════════════════════════════════════════════════════════════ -->
+<section id="tonight">
+  <p class="eyebrow">Start here</p>
+  <h2>Tonight</h2>
+  <p class="sub">SpoonDrop opens on one question rather than a wall of recipes.</p>
+
+  <div class="step">
+    <div>
+      <div class="frame"><img src="/img/handbook/home.jpg" alt="The SpoonDrop home screen with a suggested recipe and four shortcuts" loading="lazy" width="560" height="1217"></div>
+      <p class="shot-label">Home</p>
+    </div>
+    <div>
+      <h3>One suggestion, not a hundred</h3>
+      <p>The card at the top is a single recipe chosen from three things: what you saved, what you told us you like, and what your last fridge scan found. The percentage on it is how well it matches what you asked for — it is not a rating and not how popular the recipe is.</p>
+      <p><span class="kbd">Make This</span> opens it. <span class="kbd">Swap</span> asks for a different one. Nothing is held against you for swapping.</p>
+      <p>Underneath are four shortcuts — Scan Fridge, Meal Planner, Groceries and My Recipes — and a search box that looks through recipes and creators at once.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ══════════════════════════════════════════════════════════════════════ -->
+<section id="fridge">
+  <p class="eyebrow">Premium</p>
+  <h2>Scan your fridge</h2>
+  <p class="sub">Photograph the shelves. SpoonDrop reads what is in there and answers in three different ways.</p>
+
+  <p>Take up to three photos at once — fridge, freezer, the cupboard. The app lists the ingredients it recognised, and you correct that list: add what it missed, remove what was not food. Correcting costs nothing and does not use up a scan.</p>
+
+  <p>Then pick which shelf to look on:</p>
+  <div class="features">
+    <div class="feature">
+      <span class="ic">👨‍🍳</span>
+      <h3>Creators</h3>
+      <p>Published recipes, ranked by how little you would still have to buy. Each one says what is missing, and adds exactly that to your shopping list.</p>
+    </div>
+    <div class="feature">
+      <span class="ic">📖</span>
+      <h3>My cookbook</h3>
+      <p>The same ranking across the recipes you already saved or imported. The ones you cook most, matched against tonight's shelves.</p>
+    </div>
+    <div class="feature">
+      <span class="ic">✨</span>
+      <h3>AI ideas</h3>
+      <p>Three dishes invented from your ingredients on the spot, for when neither of the other two has anything close.</p>
+    </div>
+  </div>
+
+  <div class="box">
+    <p><b>Nobody has cooked or checked the AI ideas.</b> They are made up from your ingredient list the moment you open that shelf. Read them through before you start, and check anything you are allergic to yourself.</p>
+  </div>
+
+  <p>Three scans a week. Switching between the three shelves afterwards is free — the ingredients have not changed, so neither have the answers.</p>
+
+  <h3 style="margin-top:30px">Which AI, and what it sees</h3>
+  <p>Reading your photos, writing the ideas, extracting a recipe from a screenshot and estimating nutrition are all done by <b>Google Gemini 2.5 Flash</b>. Where a recipe is plain text and Gemini cannot be reached, <b>Llama 3.3</b> through Groq does the same job as a fallback.</p>
+  <p>Everything goes through our own server, never from your phone directly, so no key for either service sits inside the app. What we send is the photo or the text you gave us and nothing else — not your name, not your email, not what else is in your cookbook.</p>
+</section>
+
+<!-- ══════════════════════════════════════════════════════════════════════ -->
+<section id="find">
+  <p class="eyebrow">Browsing</p>
+  <h2>Find something</h2>
+
+  <div class="step">
+    <div>
+      <div class="frame"><img src="/img/handbook/discover.jpg" alt="The Discover screen showing one recipe card with skip, info and heart buttons" loading="lazy" width="560" height="1217"></div>
+      <p class="shot-label">Discover</p>
+    </div>
+    <div>
+      <h3>One recipe at a time</h3>
+      <p>Swipe <b>right</b> to keep, <b>left</b> to skip. The three buttons do the same without swiping: ✕ skips, ❤ keeps, and ℹ︎ opens the full recipe. <b>Tapping the photo opens it too.</b></p>
+      <p>You can scroll inside the card to read the description and ingredients without leaving the stack.</p>
+      <p>The chips along the top — Healthy, High Protein, Gluten-Free and the rest — narrow the stack before you start. Everything you keep goes to the heart in the top right, with a running count.</p>
+      <p>A short hint plays each time you open the tab, showing the gesture. It is not waiting for an answer.</p>
+      <p>Run out of cards? Everything you kept can go to the shopping list in one go, or you can start the stack over.</p>
+    </div>
+  </div>
+
+  <h3>Search</h3>
+  <p>The search box has two sides. <b>Recipes</b> looks through titles and ingredients; <b>Creators</b> finds the people. Opening a creator shows everything they have published, how many times their recipes have been cooked and how many people liked them.</p>
+</section>
+
+<!-- ══════════════════════════════════════════════════════════════════════ -->
+<section id="cook">
+  <p class="eyebrow">In the kitchen</p>
+  <h2>Cook it</h2>
+
+  <div class="step">
+    <div>
+      <div class="frame"><img src="/img/handbook/recipe.jpg" alt="A recipe page showing the creator, times, servings and estimated nutrition" loading="lazy" width="560" height="1217"></div>
+      <p class="shot-label">A recipe</p>
+    </div>
+    <div>
+      <h3>The recipe page</h3>
+      <p>The creator's name sits under the title and leads to everything else they have made. Prep time, cook time, total and servings are at a glance, and so is the equipment the recipe assumes you own.</p>
+      <p><b>Change the servings and every quantity scales with it</b> — including what goes onto the shopping list.</p>
+      <p><span class="kbd">🧑‍🍳 Cook</span> starts cook mode: one step at a time, full screen, with a timer on any step that needs one. The screen stays awake, so the phone stops being something you unlock with wet hands.</p>
+      <p><span class="kbd">🛒 Shopping List</span> adds the ingredients, already combined with anything on the list from another recipe.</p>
+    </div>
+  </div>
+
+  <div class="box">
+    <p><b>Nutrition marked “estimated” was worked out from the ingredients, not measured.</b> Treat it as a guide. Figures that are not marked came from the person who wrote the recipe.</p>
+  </div>
+</section>
+
+<!-- ══════════════════════════════════════════════════════════════════════ -->
+<section id="week">
+  <p class="eyebrow">Ahead of time</p>
+  <h2>Plan the week</h2>
+
+  <div class="step">
+    <div>
+      <div class="frame"><img src="/img/handbook/planner.jpg" alt="The weekly meal planner with a recipe placed on Monday" loading="lazy" width="560" height="1217"></div>
+      <p class="shot-label">Planner</p>
+    </div>
+    <div>
+      <h3>Seven days, as many meals as you like</h3>
+      <p>Put recipes on days. Each card carries a <span class="kbd">Cook</span> button, a cart that sends only that recipe's ingredients to the list, a swap and a remove.</p>
+      <p>A day with something planned shows a dot under its date, and the counter at the top right tracks how much of the week you actually cooked.</p>
+      <p>Drop a meal from the plan and its ingredients come off the shopping list with it — which is the reason the list is grouped by recipe as well as by aisle.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ══════════════════════════════════════════════════════════════════════ -->
+<section id="shop">
+  <p class="eyebrow">At the shop</p>
+  <h2>The shopping list</h2>
+
+  <div class="step">
+    <div>
+      <div class="frame"><img src="/img/handbook/shopping.jpg" alt="The shopping list grouped by category, each item showing which recipe it came from" loading="lazy" width="560" height="1217"></div>
+      <p class="shot-label">Shopping</p>
+    </div>
+    <div>
+      <h3>One list, two ways round</h3>
+      <p><b>By Category</b> walks the shop — produce together, dairy together, tins together. <b>By Recipe</b> shows what belongs to what, which is the view you want when a meal comes off the plan.</p>
+      <p>Every line says which recipe it came from. The same ingredient across several recipes is added up, so <em>5.5 lemons</em> is three recipes' worth rather than a mistake.</p>
+      <p>Tap the circle to check something off. <span class="kbd">+</span> adds anything that was never in a recipe. <span class="kbd">Clear ✓</span> removes what you already ticked, and <span class="kbd">Export</span> sends the list out of the app.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ══════════════════════════════════════════════════════════════════════ -->
+<section id="yours">
+  <p class="eyebrow">Keeping things</p>
+  <h2>Your cookbook</h2>
+  <p class="sub">Three kinds of thing end up there, and they behave differently.</p>
+
+  <div class="features">
+    <div class="feature">
+      <span class="ic">❤️</span>
+      <h3>Saved</h3>
+      <p>A creator's recipe you kept. It stays theirs — if they improve it, you see the improvement.</p>
+    </div>
+    <div class="feature">
+      <span class="ic">🔓</span>
+      <h3>Bought</h3>
+      <p>A paid recipe you own. Yours to keep, including if the creator later takes it down.</p>
+    </div>
+    <div class="feature">
+      <span class="ic">📥</span>
+      <h3>Imported</h3>
+      <p>A recipe you brought in yourself. Private to you, never published, never shown to anyone else.</p>
+    </div>
+  </div>
+
+  <h3 style="margin-top:34px">Bringing a recipe in</h3>
+  <p>Photograph a cookbook page, screenshot a post, or paste the text straight in. SpoonDrop reads it and writes it out as a proper recipe — ingredients separated from steps, times and servings filled in where it can tell. You correct anything it got wrong before saving.</p>
+
+  <h3 style="margin-top:28px">Make it yours</h3>
+  <p>Any creator recipe can be adapted to your kitchen: your amounts, your swaps, your notes about what you did differently last time. <b>Their original is untouched</b> — other people keep seeing it as written, and your version is yours alone.</p>
+</section>
+
+<!-- ══════════════════════════════════════════════════════════════════════ -->
+<section id="you">
+  <p class="eyebrow">Set it once</p>
+  <h2>Your household</h2>
+
+  <p>Tell SpoonDrop who actually eats with you and every quantity follows — a child counts as half a portion, so a recipe for four does not feed your family of three adults and two small children by accident.</p>
+
+  <p>You can also say what you avoid. The app then <b>warns you when a recipe contains something on that list</b>. It cannot be certain: recipes are written by people and ingredients vary by brand. Read the ingredients yourself when it matters.</p>
+
+  <div class="box">
+    <p><b>If you have an allergy, treat the warning as a reminder, not a guarantee.</b> Nothing in this app has been checked by a dietitian.</p>
+  </div>
+</section>
+
+<!-- ══════════════════════════════════════════════════════════════════════ -->
+<section id="price">
+  <p class="eyebrow">Money</p>
+  <h2>What it costs</h2>
+  <p class="sub">Three separate things. Buying one does not buy the others.</p>
+
+  <h3>Free, with or without an account</h3>
+  <p>Browsing, search, Discover, cook mode with its timers, the shopping list and saving recipes. No trial clock on any of it.</p>
+
+  <h3 style="margin-top:28px">Premium</h3>
+  <div class="plans">
+    <div class="plan best">
+      <span class="save">Save 16%</span>
+      <div class="term">Yearly</div>
+      <div class="amt">$29.99</div>
+      <div class="per">a year · $2.50 a month</div>
+    </div>
+    <div class="plan">
+      <div class="term">Monthly</div>
+      <div class="amt">$2.99</div>
+      <div class="per">a month</div>
+    </div>
+  </div>
+  <p style="margin-top:20px">Premium adds the fridge scan (three a week), recipe import, the meal planner, household portion scaling, and adapting creator recipes to your kitchen.</p>
+  <div class="box">
+    <p><b>The first three months are free.</b> After that it renews by itself until you cancel. Cancel before the free period ends and you pay nothing.</p>
+  </div>
+
+  <h3 style="margin-top:28px">Creator recipes</h3>
+  <p>Premium does not include them. They are sold by the creators themselves, and <b>75% of what you pay goes straight to the creator</b>.</p>
+  <div class="tbl">
+    <table>
+      <thead><tr><th>What</th><th>Price</th><th>What you get</th></tr></thead>
+      <tbody>
+        <tr><td>A single recipe</td><td class="n">$0.99 – $9.99</td><td>Yours permanently, once bought</td></tr>
+        <tr><td>A creator membership</td><td class="n">$2.99 – $14.99 / month</td><td>Everything that one creator has published, while you subscribe</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p class="fine">Each creator sets their own prices. A membership covers that one creator, not all of them. Everything is billed by Apple — cancel any time in iPhone Settings → your name → Subscriptions.</p>
+</section>
+
+<!-- ══════════════════════════════════════════════════════════════════════ -->
+<section id="account">
+  <p class="eyebrow">Housekeeping</p>
+  <h2>Your account</h2>
+
+  <h3>Without one</h3>
+  <p>You can browse, cook, and build a shopping list as a guest. What a guest cannot do is keep anything: saving a recipe, syncing to a second device, or buying anything needs an account.</p>
+
+  <h3 style="margin-top:26px">Moving to a new phone</h3>
+  <p>Sign in with the same account and everything comes back. If a subscription does not reappear, open Settings and use <b>Restore purchases</b> — Apple holds the receipt, not us.</p>
+
+  <h3 style="margin-top:26px">Getting your data out</h3>
+  <p>Settings has an export that hands you everything the app holds about you, in a file you can read. You do not have to ask us for it.</p>
+
+  <h3 style="margin-top:26px">Leaving</h3>
+  <p>Settings → <b>Delete Account</b> removes your recipes, your lists and your account for good. It is immediate and we cannot undo it afterwards, so export first if you want to keep anything.</p>
+
+  <div class="box">
+    <p>Anything not covered here: <a href="mailto:support@spoondrop.app">support@spoondrop.app</a>. A person answers.</p>
+  </div>
+</section>
+
+<footer class="site">
+  <a href="/privacy">Privacy</a><a href="/terms">Terms</a><a href="/imprint">Legal notice</a><a href="/support">Support</a>
+  <p>© 2026 Lion Lane LLC · Greene, New York</p>
+</footer>
+</div></body></html>
