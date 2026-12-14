@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<title>SpoonDrop — Creator Guide</title>
+<!-- Source for SpoonDrop-Creator-Guide.pdf. Self-contained on purpose: it is
+     rendered by headless Chrome outside the website, so it cannot reach
+     /style.css. Rebuild with build.sh after any edit. -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Poppins:wght@400;500;600;700&display=swap">
+<style>
+  @page { size: letter; margin: 18mm 17mm 16mm; }
+
+  :root {
+    --ink:#16213B; --navy:#0D2B63; --muted:#5E5850; --line:#E2D9CA;
+    --brand:#F2701E; --accent:#B84B08; --sunk:#FBF7F0;
+    --display:'Anton', Impact, sans-serif;
+    --body:'Poppins', -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif;
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; color:var(--ink); background:#fff;
+         font:10.5pt/1.55 var(--body); -webkit-print-color-adjust:exact; print-color-adjust:exact; }
+
+  /* ── Masthead, page one only ──────────────────────────────────────────── */
+  .masthead { border-bottom:3px solid var(--navy); padding-bottom:14px; margin-bottom:22px; }
+  .mark { font-family:var(--display); font-size:19pt; letter-spacing:.05em; color:var(--navy); margin:0; }
+  .mark span { color:var(--brand); }
+  h1 { font-family:var(--display); font-size:30pt; line-height:1.02; letter-spacing:.01em;
+       color:var(--navy); text-transform:uppercase; margin:14px 0 8px; }
+  .standfirst { font-size:11.5pt; color:var(--muted); margin:0; max-width:52ch; }
+  .asof { font-size:9pt; color:var(--muted); margin:14px 0 0; padding:7px 11px;
+          background:var(--sunk); border:1px solid var(--line); border-radius:7px; display:inline-block; }
+  .asof b { color:var(--ink); }
+
+  /* ── Structure ────────────────────────────────────────────────────────── */
+  section { margin-top:22px; break-inside:auto; }
+  .eyebrow { font-size:8pt; font-weight:700; letter-spacing:.14em; text-transform:uppercase;
+             color:var(--accent); margin:0 0 5px; }
+  h2 { font-family:var(--display); font-size:17pt; line-height:1.1; letter-spacing:.01em;
+       color:var(--navy); text-transform:uppercase; margin:0 0 10px; break-after:avoid; }
+  h3 { font-size:11.5pt; color:var(--navy); margin:16px 0 5px; break-after:avoid; }
+  p { margin:0 0 9px; max-width:62ch; }
+  ul { margin:0 0 10px; padding-left:18px; max-width:62ch; }
+  li { margin-bottom:5px; }
+  b, strong { color:var(--ink); }
+  a { color:var(--accent); text-decoration:none; }
+  .fine { font-size:9pt; color:var(--muted); }
+
+  .box { background:var(--sunk); border:1px solid var(--line); border-left:3px solid var(--brand);
+         border-radius:9px; padding:11px 14px; margin:12px 0; max-width:62ch; break-inside:avoid; }
+  .box p { margin:0 0 7px; font-size:9.8pt; color:var(--muted); }
+  .box p:last-child { margin-bottom:0; }
+  .box b { color:var(--ink); }
+
+  table { border-collapse:collapse; width:100%; max-width:62ch; font-size:10pt; margin:12px 0; break-inside:avoid; }
+  th,td { text-align:left; padding:6px 9px; border-bottom:1px solid var(--line); }
+  th { font-size:8pt; letter-spacing:.07em; text-transform:uppercase; color:var(--muted); }
+  td.n { font-variant-numeric:tabular-nums; white-space:nowrap; text-align:right; }
+  tr.total td { border-bottom:0; border-top:2px solid var(--navy); font-weight:700; color:var(--navy); }
+
+  ol.flow { counter-reset:s; list-style:none; padding:0; margin:12px 0; max-width:62ch; }
+  ol.flow li { counter-increment:s; position:relative; padding-left:30px; margin-bottom:9px; break-inside:avoid; }
+  ol.flow li::before { content:counter(s); position:absolute; left:0; top:0;
+    width:19px; height:19px; border-radius:50%; background:var(--navy); color:#fff;
+    font-size:9pt; font-weight:700; text-align:center; line-height:19px; }
+
+  .end { margin-top:26px; padding-top:12px; border-top:1px solid var(--line);
+         font-size:9pt; color:var(--muted); break-inside:avoid; }
+  .end p { margin:0 0 4px; }
+</style>
+</head><body>
+
+<div class="masthead">
+  <p class="mark">SPOON<span>DROP</span></p>
+  <h1>Creator guide</h1>
+  <p class="standfirst">How publishing, pricing and getting paid work.</p>
+  <p class="asof"><b>Current as of 14 December 2026.</b> Prices and payout terms can change. If your copy is more than a few months old, ask us for the current one before you rely on a number in it.</p>
+</div>
+
+<section>
+  <p class="eyebrow">Getting started</p>
+  <h2>Becoming a creator</h2>
+  <p>Creator accounts are granted one at a time, by a person. Either you apply from inside the app and we approve it, or we set it up because we approached you. There is no way to promote yourself, and nothing is approved automatically.</p>
+  <p>Once the role is on your account, a <b>Studio</b> tab appears the next time you open the app. Premium is included for creators at no charge — you should be able to use everything you are asking other people to pay for.</p>
+</section>
+
+<section>
+  <p class="eyebrow">Publishing</p>
+  <h2>Getting a recipe in</h2>
+
+  <h3>Write it</h3>
+  <p>Title, photo, times, servings, ingredients, steps. Each step can carry its own picture and its own timer. A timer on a step is what turns a recipe into something people cook from rather than read.</p>
+
+  <h3>Import it</h3>
+  <p>Paste a link to one of your Instagram posts, or a video, or feed in screenshots, and the app writes out a draft: ingredients separated from steps, times and servings filled in where it can tell.</p>
+  <p><b>It is a starting point, not a finished recipe.</b> Read it through and fix what it got wrong before you publish. Quantities and oven temperatures are the two it most often reads badly.</p>
+  <div class="box">
+    <p>Photos from an import are <b>copied into our own storage</b>, not linked to the original. A link to someone else's server stops working eventually, and when it does the recipe is left with a blank where the picture was. We learned that the expensive way.</p>
+  </div>
+</section>
+
+<section>
+  <p class="eyebrow">Control</p>
+  <h2>Live and hidden</h2>
+  <p>Every recipe in the Studio carries a toggle: <b>Live</b> or <b>Hidden</b>.</p>
+  <p>Hidden means nobody but you can see it. It is the right tool for a photo that has gone bad, a seasonal dish out of season, or something you want to look at again before anyone reads it. It is not deletion, and <b>anyone who already bought the recipe keeps it</b> — taking something down does not take it away from people who paid.</p>
+  <div class="box">
+    <p><b>If we prepared a recipe for you</b>, it arrives hidden, free and unpriced, and the Studio says so on the row: <i>Prepared for you by SpoonDrop</i>.</p>
+    <p>We cannot publish it, price it, or edit it. Only you can. That is not a promise in a document — the database refuses it. The account that prepared the draft is precisely the account that cannot put it in front of anyone.</p>
+  </div>
+</section>
+
+<section>
+  <p class="eyebrow">Money</p>
+  <h2>Setting your prices</h2>
+  <h3>A single recipe</h3>
+  <p>Free, or one of five prices: <b>$0.99, $1.99, $2.99, $4.99, $9.99</b>. Someone who buys it owns it permanently, including if you later take it down.</p>
+  <h3>A membership</h3>
+  <p>A monthly subscription to you, at <b>$2.99, $4.99, $6.99, $9.99 or $14.99</b>. A member sees everything you have published, for as long as they stay subscribed.</p>
+  <p class="fine">A membership covers you alone. Nobody's SpoonDrop Premium includes your recipes — that is the point of the split below.</p>
+</section>
+
+<section>
+  <p class="eyebrow">The split</p>
+  <h2>What reaches you</h2>
+  <p>Apple takes its commission before any money reaches us. Of what is left, <b>you keep 75%</b>. On a $4.99 membership:</p>
+  <table>
+    <thead><tr><th>Step</th><th style="text-align:right">Amount</th></tr></thead>
+    <tbody>
+      <tr><td>The customer pays</td><td class="n">$4.99</td></tr>
+      <tr><td>Apple's commission (15%)</td><td class="n">−$0.75</td></tr>
+      <tr><td>Reaches SpoonDrop</td><td class="n">$4.24</td></tr>
+      <tr><td>Platform share (25%)</td><td class="n">−$1.06</td></tr>
+      <tr class="total"><td>Yours</td><td class="n">$3.18</td></tr>
+    </tbody>
+  </table>
+  <p class="fine">Apple's rate is 15% under the Small Business Program, which is the rate that applies here. The same arithmetic runs on a single recipe sale.</p>
+</section>
+
+<section>
+  <p class="eyebrow">Payouts</p>
+  <h2>How you get paid</h2>
+  <p>The <b>Earnings</b> screen in the Studio shows the month in progress: how many people cooked your recipes, how many of those were paying, and what you are on track to earn. While the month is open that figure is an estimate, because the month is not finished.</p>
+  <ol class="flow">
+    <li><b>The month ends.</b></li>
+    <li><b>We close it.</b> The estimate becomes a fixed figure and stops moving. Once a month is closed it is never recalculated — a number you have been paid against must not change underneath you.</li>
+    <li><b>We send the money</b> and record the reference.</li>
+    <li><b>Your Earnings screen shows it as paid</b>, with the date.</li>
+  </ol>
+  <p>Payments are made by hand at this stage rather than through an automated payout service. You give us your details once, by email. <b>We do not store bank details in the app</b> — what we never hold cannot go missing.</p>
+  <div class="box">
+    <p><b>Apple pays us 30 to 45 days after a month closes.</b> Money earned in January is not with us in early February, so a January payout is not a February payment. We will always tell you which month a payment covers rather than leaving you to work it out from the amount.</p>
+  </div>
+</section>
+
+<section>
+  <p class="eyebrow">The rules we hold ourselves to</p>
+  <h2>What we never do</h2>
+  <ul>
+    <li><b>Publish anything in your name.</b> A draft we prepare stays hidden until you set it live.</li>
+    <li><b>Set or change your prices.</b></li>
+    <li><b>Edit a recipe you published.</b></li>
+    <li><b>Import your work without you asking.</b></li>
+    <li><b>Take a recipe down quietly.</b> If a rights complaint forces our hand you hear from us, and it is archived rather than destroyed.</li>
+  </ul>
+  <p>The first three are enforced by the database rather than by this list. An account without your user id cannot write to your recipes, and ours does not have it.</p>
+</section>
+
+<section>
+  <p class="eyebrow">Your side</p>
+  <h2>What we ask of you</h2>
+  <ul>
+    <li><b>Publish your own work.</b> If a recipe came from somewhere else, say so in the description.</li>
+    <li><b>Write the ingredients properly.</b> People cook from them, and allergy warnings are matched against them — a vague line is a warning that never fires.</li>
+    <li><b>Keep the photos yours.</b> A picture you do not have the rights to is the one thing that gets a recipe taken down.</li>
+    <li><b>Tell us before you leave.</b> Memberships renew monthly, and people who paid should not find an empty profile.</li>
+  </ul>
+</section>
+
+<div class="end">
+  <p>Questions about publishing or payouts: <b>legal@spoondrop.app</b>. Anything else: <b>support@spoondrop.app</b>.</p>
+  <p>SpoonDrop is published by Lion Lane LLC, 24 N Chenango St, Greene, NY 13778, United States.</p>
+  <p>Creator guide, 14 December 2026. Supersedes any earlier copy.</p>
+</div>
+
+</body></html>
