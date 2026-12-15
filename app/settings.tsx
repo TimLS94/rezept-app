@@ -164,6 +164,11 @@ export default function SettingsScreen() {
   // Email
   const [email, setEmail] = useState('');
   const [newEmail, setNewEmail] = useState('');
+  // The address a confirmation is outstanding for, and the code typed to
+  // finish it. Held in state rather than derived, because the account's email
+  // does not change until the confirmation lands.
+  const [pendingEmail, setPendingEmail] = useState<string | null>(null);
+  const [emailCode, setEmailCode] = useState('');
   const [savingEmail, setSavingEmail] = useState(false);
 
   // Password
@@ -217,19 +222,80 @@ export default function SettingsScreen() {
   };
 
   const changeEmail = async () => {
-    if (!newEmail.trim()) return;
+    const target = newEmail.trim();
+    if (!target) return;
     setSavingEmail(true);
-    const { error } = await supabase.auth.updateUser({ email: newEmail.trim() });
+    // Without emailRedirectTo, Supabase falls back to the project's Site URL.
+    // That is the app's own scheme, which a desktop browser cannot open — so
+    // anyone confirming on a computer hit an error page while the same link
+    // worked on a phone. This address is a real web page and is listed in the
+    // association file, so iOS opens the app and everything else reads the
+    // page.
+    const { error } = await supabase.auth.updateUser(
+      { email: target },
+      { emailRedirectTo: 'https://spoondrop.app/auth-callback' },
+    );
     setSavingEmail(false);
     if (error) {
       Alert.alert('Could not change email', error.message);
       return;
     }
+    setPendingEmail(target);
+    setEmailCode('');
     Alert.alert(
-      'Confirm your new email',
-      `We sent a confirmation link to ${newEmail.trim()}. Your email changes once you confirm.`
+      'Check your email',
+      `We sent a message to ${target}. Tap the link in it, or type the 6-digit code it contains below — either one works.`,
     );
-    setNewEmail('');
+  };
+
+  /**
+   * Finish the change with the code instead of the link.
+   *
+   * The link and the code are two doors to the same thing, and the code is
+   * the one that works when the email is read on a different device from the
+   * one holding the app.
+   *
+   * With Supabase's "Secure email change" on, both the old and the new
+   * address have to confirm, so one code is not always enough. Rather than
+   * claim success, this re-reads the account afterwards and says plainly when
+   * the second one is still outstanding.
+   */
+  const confirmEmailCode = async () => {
+    const code = emailCode.trim();
+    if (!pendingEmail || code.length < 6) {
+      Alert.alert('Enter the code', 'It is the 6-digit number in the email we just sent.');
+      return;
+    }
+    setSavingEmail(true);
+    const { error } = await supabase.auth.verifyOtp({
+      email: pendingEmail,
+      token: code,
+      type: 'email_change',
+    });
+    if (error) {
+      setSavingEmail(false);
+      Alert.alert('That code did not work', error.message);
+      return;
+    }
+
+    const { data } = await supabase.auth.getUser();
+    setSavingEmail(false);
+    const now = data?.user?.email ?? '';
+
+    if (now.toLowerCase() === pendingEmail.toLowerCase()) {
+      setPendingEmail(null);
+      setEmailCode('');
+      setNewEmail('');
+      await refresh();
+      Alert.alert('Email changed', `Your account now uses ${now}.`);
+      return;
+    }
+
+    setEmailCode('');
+    Alert.alert(
+      'One more confirmation',
+      `That code was accepted. This account also needs confirming from ${now || 'your old address'} — open the message there and use its code or its link.`,
+    );
   };
 
   const changePassword = async () => {
@@ -406,9 +472,37 @@ export default function SettingsScreen() {
             {savingEmail ? (
               <ActivityIndicator color="#F2701E" />
             ) : (
-              <Text style={styles.secondaryButtonText}>Change Email</Text>
+              <Text style={styles.secondaryButtonText}>
+                {pendingEmail ? 'Send it again' : 'Change Email'}
+              </Text>
             )}
           </TouchableOpacity>
+
+          {pendingEmail && (
+            <>
+              <Text style={styles.currentValue}>
+                Waiting on {pendingEmail}. Tap the link in the email, or type its code here.
+              </Text>
+              <TextInput
+                style={styles.input}
+                value={emailCode}
+                onChangeText={t => setEmailCode(t.replace(/\D/g, '').slice(0, 6))}
+                placeholder="6-digit code"
+                placeholderTextColor="#999"
+                keyboardType="number-pad"
+                maxLength={6}
+                autoComplete="one-time-code"
+                textContentType="oneTimeCode"
+              />
+              <TouchableOpacity
+                style={styles.secondaryButton}
+                onPress={confirmEmailCode}
+                disabled={savingEmail || emailCode.length < 6}
+              >
+                <Text style={styles.secondaryButtonText}>Confirm with code</Text>
+              </TouchableOpacity>
+            </>
+          )}
         </View>
 
         {/* Password */}

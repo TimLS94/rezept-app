@@ -7,8 +7,9 @@
           "VUNC3SZN95.com.spoondrop.app"
         ],
         "components": [
-          { "/": "/s/*",      "comment": "shared recipe links" },
-          { "/": "/recipe/*", "comment": "creator recipe links" }
+          { "/": "/s/*",             "comment": "shared recipe links" },
+          { "/": "/recipe/*",        "comment": "creator recipe links" },
+          { "/": "/auth-callback*",  "comment": "email confirmation and password reset" }
         ]
       }
     ]

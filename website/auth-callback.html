@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Confirming · SpoonDrop</title>
+<link rel="stylesheet" href="/style.css">
+<style>
+  /* One short message, centred, nothing else on the page. Whoever lands here
+     clicked a link in an email and wants to know whether it worked. */
+  .panel { max-width:520px; margin:12vh auto 0; text-align:center; }
+  .panel h1 { font-size:clamp(34px,6vw,52px); margin-bottom:14px; }
+  .panel p { font-size:17px; color:var(--muted); margin:0 auto 18px; max-width:44ch; }
+  .state { font-size:46px; line-height:1; margin-bottom:18px; }
+  .open { display:inline-flex; align-items:center; gap:8px; background:var(--accent-fill); color:#fff;
+          text-decoration:none; font-weight:700; padding:15px 26px; border-radius:14px; }
+  .open:hover { filter:brightness(1.06); }
+  .store { display:block; margin-top:16px; font-size:14px; }
+  .detail { font-size:13.5px; color:var(--muted); margin-top:26px; }
+  [hidden] { display:none !important; }
+</style>
+</head><body><div class="wrap">
+<header class="site">
+  <a class="mark" href="/">SPOON<span>DROP</span></a>
+  <nav><a href="/guide">Guide</a><a href="/support">Support</a></nav>
+</header>
+
+<div class="panel">
+  <div class="state" id="state">⏳</div>
+  <h1 id="headline">One moment</h1>
+  <p id="message">Checking the link you just opened.</p>
+
+  <a class="open" id="open" href="spoondrop://" hidden>Open SpoonDrop →</a>
+  <a class="store" id="store" href="https://apps.apple.com/us/app/spoondrop/id6801060048" hidden>
+    Don't have the app? Get it on the App&nbsp;Store
+  </a>
+
+  <p class="detail" id="detail" hidden></p>
+</div>
+
+<footer class="site">
+  <a href="/guide">Guide</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a><a href="/imprint">Legal notice</a><a href="/support">Support</a>
+  <p>© 2026 Lion Lane LLC · Greene, New York</p>
+</footer>
+</div>
+
+<script>
+// Supabase answers in the URL fragment (#access_token=… or #error=…) and
+// sometimes in the query string. Read both; the fragment never reaches a
+// server, which is why this has to happen here rather than in a redirect.
+(function () {
+  var hash = new URLSearchParams((location.hash || '').replace(/^#/, ''));
+  var query = new URLSearchParams(location.search || '');
+  var get = function (k) { return hash.get(k) || query.get(k); };
+
+  var state = document.getElementById('state');
+  var headline = document.getElementById('headline');
+  var message = document.getElementById('message');
+  var detail = document.getElementById('detail');
+  var open = document.getElementById('open');
+  var store = document.getElementById('store');
+
+  var err = get('error') || get('error_code');
+  var ok = get('access_token') || get('token_hash') || get('type');
+
+  if (err) {
+    var code = get('error_code') || '';
+    state.textContent = '✕';
+    headline.textContent = 'That link did not work';
+    message.textContent = code === 'otp_expired'
+      ? 'It has expired or was already used. Confirmation links work once — ask for a new one in the app.'
+      : 'Ask for a new one in the app, and open it on the same device if you can.';
+    var described = get('error_description');
+    if (described) {
+      detail.textContent = described.replace(/\+/g, ' ');
+      detail.hidden = false;
+    }
+    return;
+  }
+
+  // No markers at all: somebody opened the address by hand, or an email
+  // client stripped the fragment. Say that rather than claiming success.
+  if (!ok) {
+    state.textContent = '🔗';
+    headline.textContent = 'Nothing to confirm';
+    message.textContent = 'This page is where confirmation links land. Open the one in your email instead.';
+    store.hidden = false;
+    return;
+  }
+
+  state.textContent = '✓';
+  headline.textContent = 'Confirmed';
+  message.textContent = 'You can go back to SpoonDrop. If the app is open already, pull down to refresh.';
+  open.hidden = false;
+  store.hidden = false;
+})();
+</script>
+</body></html>
