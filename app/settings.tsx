@@ -280,9 +280,13 @@ export default function SettingsScreen() {
 
     const { data } = await supabase.auth.getUser();
     setSavingEmail(false);
-    const now = data?.user?.email ?? '';
+    const account = data?.user;
+    const now = account?.email ?? '';
+    // Supabase clears new_email only once every required confirmation is in,
+    // so it — not the address on the account — is what says whether we are done.
+    const outstanding = account?.new_email ?? '';
 
-    if (now.toLowerCase() === pendingEmail.toLowerCase()) {
+    if (!outstanding) {
       setPendingEmail(null);
       setEmailCode('');
       setNewEmail('');
@@ -291,10 +295,16 @@ export default function SettingsScreen() {
       return;
     }
 
+    // Each address gets its own code. Point the field at whichever one has
+    // not confirmed yet, or the next code is checked against the wrong
+    // address and fails for a reason nobody could have guessed.
+    const next =
+      pendingEmail.toLowerCase() === outstanding.toLowerCase() ? now : outstanding;
+    setPendingEmail(next || pendingEmail);
     setEmailCode('');
     Alert.alert(
       'One more confirmation',
-      `That code was accepted. This account also needs confirming from ${now || 'your old address'} — open the message there and use its code or its link.`,
+      `That code was accepted. This change also has to be confirmed from ${next || 'your other address'} — open the message there and use its code or its link.`,
     );
   };
 
