@@ -113,7 +113,7 @@ file named, and every one of them has a real one.
 | Preferences | `app/preferences.tsx`, `lib/preferences.ts` | Editing what onboarding asked |
 | Profile reading | `lib/profile.ts` | `profiles` grants only the columns a stranger may see |
 | Profile stats | `lib/profileStats.ts` | Counted, never estimated |
-| Email and password | `app/settings.tsx` | Supabase confirms an email change at the new address |
+| Email and password | `app/settings.tsx`, `website/auth-callback.html` | A change is confirmed by a 6-digit code or the link, either one. Secure email change asks **both** addresses, each with its own code |
 | Export your data | `lib/dataExport.ts`, `supabase/export_my_data.sql` | A file you can keep, no need to ask |
 | Delete your account | `supabase/delete_account_creator_safe.sql` | Refuses while a payout is pending; tells a creator what it costs their members |
 | Consent | `lib/consent.ts` | Two separate questions, because US law treats them separately |

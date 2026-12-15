@@ -94,6 +94,28 @@ while a build is in App Review** and unset afterwards.
 
 ---
 
+## Email — Resend SMTP, since 2026-12-15
+
+Supabase sends every authentication mail (sign-up, password reset, email
+change) through Resend as `team@spoondrop.app`. It used Supabase's built-in
+sender before that: tightly rate-limited, arriving from a Supabase domain,
+and — the reason for the move — the templates cannot be edited at all
+without custom SMTP.
+
+| Piece | Where | Notes |
+|---|---|---|
+| SMTP | Supabase → Authentication → Emails → SMTP Settings | `smtp.resend.com:465`, user `resend`, password is a Resend API key |
+| DNS | Netlify DNS for `spoondrop.app` | `resend._domainkey` (DKIM), `send` + `rsend` (CNAME, Resend's own MAIL FROM), `_dmarc` (`p=none`) |
+| Zoho | untouched | MX and the root SPF still point at Zoho. Resend verifies by CNAME, so the two do not collide — do not "merge SPF" |
+| Redirect allow-list | Supabase → Authentication → URL Configuration | `https://spoondrop.app/auth-callback` must be listed or Supabase refuses the redirect |
+| Confirmation page | `website/auth-callback.html` | What the link opens. Listed in the AASA, so a phone opens the app and a computer reads the page instead of an error |
+| Code entry | `app/settings.tsx` | `{{ .Token }}` in the Change Email template. Secure email change asks **both** addresses, each with its own code |
+
+iOS reads the AASA at install or update, so the `/auth-callback*` path reaches
+the app only on builds installed after 2026-12-15. The page covers the rest.
+
+---
+
 ## Database: what is actually live
 
 `supabase/` holds 73 SQL files and **the filename tells you nothing about
@@ -186,8 +208,10 @@ a year, which is when tax forms start, not when transfers get tedious.
 
 ## Known gaps
 
-- **No channel to reach a user.** No push, no outbound email. When a creator
-  leaves, their paying members can only be told by the creator.
+- **No channel to reach a user.** No push notifications, and no product email:
+  Resend carries authentication mail only (see Email above), nothing we can
+  write. When a creator leaves, their paying members can only be told by the
+  creator.
 - ~~29 recipes point at expired Instagram image URLs.~~ Checked 2026-12-14:
   all 105 recipe images are in our own storage, none point outside it.
 - **The EAS submit API key belongs to the old Apple team.** `eas submit`
