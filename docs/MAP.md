@@ -120,6 +120,36 @@ query naming an ungranted column fails **entirely**, taking every other column
 with it — so a new column is invisible until it is granted, and adding one to a
 shared column list blanks every recipe list in the app.
 
+### Making somebody an admin
+
+There is no function and no button for it, deliberately: an admin who can
+mint admins is the standard way an account takeover becomes a permanent one.
+`harden_profiles.sql` closed exactly that path when it was open. It takes
+database access, which is a far higher bar than a stolen app login.
+
+```sql
+update public.profiles
+set role = 'admin'
+where id = (select id from auth.users
+            where lower(email) = lower('someone@example.com'));
+```
+
+The account must exist first. A trigger (`sync_creator_entitlement`) then
+grants it comped Premium for 100 years, and it gains the Studio tab, the
+admin dashboard and higher import limits. It does **not** appear in creator
+search: `is_creator` is `role = 'creator'` alone.
+
+**Changing an admin's email** is done in the app, not the Supabase dashboard:
+Supabase confirms the change at the new address, which proves the mailbox
+works before an admin account depends on it. Afterwards `profiles.email` must
+be pulled across by hand — `handle_new_user()` writes it once at signup and
+nothing keeps it in step:
+
+```sql
+update public.profiles p set email = u.email
+from auth.users u where u.id = p.id and p.email is distinct from u.email;
+```
+
 ---
 
 ## Money
