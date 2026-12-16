@@ -72,15 +72,15 @@ export default function ResetPasswordScreen() {
     // lie, and naming the ones that do exist hands an attacker a user list.
     Alert.alert(
       'Check your email',
-      `If ${target} has a SpoonDrop account, a message is on its way. It has a 6-digit code and a link — either one works.`,
+      `If ${target} has a SpoonDrop account, a message is on its way. It has a code and a link — either one works, and each works once.`,
     );
   };
 
   const verifyCode = async () => {
     const target = email.trim();
     const token = code.trim();
-    if (token.length < 6) {
-      Alert.alert('Enter the code', 'It is the 6-digit number in the email we sent.');
+    if (!token) {
+      Alert.alert('Enter the code', 'It is the code in the email we sent.');
       return;
     }
     setBusy(true);
@@ -91,7 +91,17 @@ export default function ResetPasswordScreen() {
     });
     setBusy(false);
     if (error) {
-      Alert.alert('That code did not work', error.message);
+      // The server's reason, not a guess at it. Every failure here looks the
+      // same from the outside — wrong code, expired code, and a code already
+      // spent by opening the link all return the same 403 — so the only way
+      // anyone learns which happened is to show what came back.
+      const spent = /expired|invalid/i.test(error.message);
+      Alert.alert(
+        'That code did not work',
+        spent
+          ? `${error.message}\n\nA code is good once. If you opened the link in the same email, or asked for a newer one, this code is already spent — send a new one below.`
+          : error.message,
+      );
       return;
     }
     setStep('password');
@@ -133,8 +143,8 @@ export default function ResetPasswordScreen() {
           <>
             <Text style={styles.title}>Reset your password</Text>
             <Text style={styles.lede}>
-              We will email you a 6-digit code. Enter it below and you can pick a new
-              password straight away.
+              We will email you a code. Enter it below and you can pick a new password
+              straight away — or open the link in the same email on this phone.
             </Text>
 
             <Text style={styles.label}>Email</Text>
@@ -152,15 +162,19 @@ export default function ResetPasswordScreen() {
 
             {sent && (
               <>
-                <Text style={styles.label}>6-digit code</Text>
+                <Text style={styles.label}>Code from the email</Text>
+                {/* No maxLength and no number pad. The length of this code is
+                    a project setting (6 to 10 digits), and a field capped at
+                    six silently throws away the rest of a longer one — which
+                    reads to the person typing it as "the code is wrong". */}
                 <TextInput
                   style={styles.input}
                   value={code}
                   onChangeText={setCode}
-                  placeholder="123456"
+                  placeholder="The code we emailed you"
                   placeholderTextColor="#999"
-                  keyboardType="number-pad"
-                  maxLength={6}
+                  autoCapitalize="none"
+                  autoCorrect={false}
                   textContentType="oneTimeCode"
                   autoFocus
                 />
@@ -180,9 +194,18 @@ export default function ResetPasswordScreen() {
             </TouchableOpacity>
 
             {sent && (
-              <TouchableOpacity style={styles.secondary} onPress={() => { setSent(false); setCode(''); }}>
-                <Text style={styles.secondaryText}>Use a different address, or send it again</Text>
-              </TouchableOpacity>
+              <>
+                <TouchableOpacity
+                  style={styles.secondary}
+                  onPress={() => { setCode(''); sendCode(); }}
+                  disabled={busy}
+                >
+                  <Text style={styles.secondaryText}>Send me a new code</Text>
+                </TouchableOpacity>
+                <TouchableOpacity style={styles.secondary} onPress={() => { setSent(false); setCode(''); }}>
+                  <Text style={styles.secondaryText}>Use a different address</Text>
+                </TouchableOpacity>
+              </>
             )}
           </>
         ) : (
