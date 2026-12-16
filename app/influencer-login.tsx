@@ -96,12 +96,12 @@ export default function InfluencerLoginScreen() {
       return;
     }
     setOtpSent(true);
-    Alert.alert('Check your email', `We sent a 6-digit code to ${email}.`);
+    Alert.alert('Check your email', `We sent a code to ${email}.`);
   };
 
   const verifyCode = async () => {
-    if (code.length < 6) {
-      Alert.alert('Error', 'Enter the 6-digit code from your email');
+    if (!code.trim()) {
+      Alert.alert('Enter the code', 'It is the code in the email we sent.');
       return;
     }
     setLoading(true);
@@ -218,15 +218,20 @@ export default function InfluencerLoginScreen() {
             <>
               {otpSent && (
                 <View style={styles.inputContainer}>
-                  <Text style={styles.inputLabel}>6-digit code</Text>
+                  <Text style={styles.inputLabel}>Code from the email</Text>
+                  {/* No maxLength and no number pad. How long an emailed
+                      code is comes from a Supabase project setting (6 to 10
+                      digits) and this one is 8 — a field capped at six threw
+                      away the last two as they were typed, so a code copied
+                      correctly was rejected as wrong. */}
                   <TextInput
                     style={styles.input}
-                    placeholder="123456"
+                    placeholder="The code we emailed you"
                     placeholderTextColor="#999"
                     value={code}
                     onChangeText={setCode}
-                    keyboardType="number-pad"
-                    maxLength={6}
+                    autoCapitalize="none"
+                    autoCorrect={false}
                   />
                 </View>
               )}

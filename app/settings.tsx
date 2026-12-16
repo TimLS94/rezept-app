@@ -267,7 +267,7 @@ export default function SettingsScreen() {
     setEmailCode('');
     Alert.alert(
       'Check your email',
-      `We sent a message to ${target}. Tap the link in it, or type the 6-digit code it contains below — either one works.`,
+      `We sent a message to ${target}. Tap the link in it, or type the code it contains below — either one works.`,
     );
   };
 
@@ -285,8 +285,8 @@ export default function SettingsScreen() {
    */
   const confirmEmailCode = async () => {
     const code = emailCode.trim();
-    if (!pendingEmail || code.length < 6) {
-      Alert.alert('Enter the code', 'It is the 6-digit number in the email we just sent.');
+    if (!pendingEmail || !code) {
+      Alert.alert('Enter the code', 'It is the code in the email we just sent.');
       return;
     }
     setSavingEmail(true);
@@ -520,18 +520,20 @@ export default function SettingsScreen() {
               <TextInput
                 style={styles.input}
                 value={emailCode}
-                onChangeText={t => setEmailCode(t.replace(/\D/g, '').slice(0, 6))}
-                placeholder="6-digit code"
+                // Digits only, but no length cap: the code is 8 here and the
+                // setting allows up to 10. slice(0, 6) was the same bug as
+                // maxLength, just harder to find.
+                onChangeText={t => setEmailCode(t.replace(/\D/g, ''))}
+                placeholder="Code from the email"
                 placeholderTextColor="#999"
                 keyboardType="number-pad"
-                maxLength={6}
                 autoComplete="one-time-code"
                 textContentType="oneTimeCode"
               />
               <TouchableOpacity
                 style={styles.secondaryButton}
                 onPress={confirmEmailCode}
-                disabled={savingEmail || emailCode.length < 6}
+                disabled={savingEmail || !emailCode.trim()}
               >
                 <Text style={styles.secondaryButtonText}>Confirm with code</Text>
               </TouchableOpacity>

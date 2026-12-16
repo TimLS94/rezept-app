@@ -27,7 +27,7 @@ import { passwordProblem } from '../lib/password';
  * never sent at all. resetPasswordForEmail sends that one, always.
  *
  * Two ways in, because email is read on whatever device is nearest:
- *   - the 6-digit code, typed here
+ *   - the code, typed here
  *   - the link, which lands on /auth-callback and arrives here with a
  *     recovery session already in place (step=password)
  */

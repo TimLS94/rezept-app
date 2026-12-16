@@ -111,6 +111,7 @@ without custom SMTP.
 | Confirmation page | `website/auth-callback.html` | What the link opens. Listed in the AASA, so a phone opens the app and a computer reads the page instead of an error |
 | Code entry | `app/settings.tsx` | `{{ .Token }}` in the Change Email template. Secure email change asks **both** addresses, each with its own code |
 | Where links land | `lib/supabase.ts` → `AUTH_REDIRECT` | One constant for every auth email. Never the app scheme: a computer cannot open `spoondrop://` |
+| **Code length: 8, not 6** | Supabase → Authentication → Sign In / Providers → Email → Email OTP Length | The setting allows 6–10. **Never cap a code field** — `maxLength={6}` and `slice(0, 6)` both truncated a valid code as it was typed, and the server then rejected it as wrong |
 
 **Four templates, and Supabase picks by the ACCOUNT's state, not by what the
 user was doing.** This is the single most confusing thing in the whole auth
