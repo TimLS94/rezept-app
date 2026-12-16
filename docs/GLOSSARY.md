@@ -80,6 +80,8 @@ file named, and every one of them has a real one.
 | What | Where | Notes |
 |---|---|---|
 | Public page | `app/creator/[handle].tsx` | Stats, membership, social links (which open — they did not until 2026-12-14) |
+| Public page on the web | `website/creator.html`, `website/_redirects` | `spoondrop.app/@handle`. No account needed to read it; no file is generated per creator |
+| Handle rules | `lib/creatorProfile.ts` | `handleProblem()`, `normalizeHandle()`, `creatorPageUrl()`. Required before a profile saves |
 | Profile editor | `app/creator/profile.tsx`, `lib/creatorProfile.ts` | Name, handle, bio, avatar, the three links, both prices |
 | Studio | `app/(tabs)/creator.tsx` | Live/Hidden per recipe, drafts prepared by an admin are flagged |
 | Write a recipe | `app/creator/upload.tsx`, `components/RecipeEditor.tsx` | |

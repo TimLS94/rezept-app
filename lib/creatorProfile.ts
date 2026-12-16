@@ -30,8 +30,42 @@ export const emptyCreatorProfile: CreatorProfile = {
   defaultRecipePriceCents: null,
 };
 
-// Strip a leading @ so handles are stored consistently.
-export const normalizeHandle = (h: string) => h.trim().replace(/^@+/, '');
+// Strip a leading @ and lower-case it, so handles are stored consistently.
+//
+// Lower-casing is not cosmetic. The handle is a web address
+// (spoondrop.app/@timcooks), addresses are matched case-insensitively, and the
+// unique index that stops two creators taking the same one is on
+// lower(username). Storing "TimCooks" next to "timcooks" would mean two
+// profiles claiming one address.
+export const normalizeHandle = (h: string) =>
+  h.trim().replace(/^@+/, '').toLowerCase();
+
+export const HANDLE_MIN = 3;
+export const HANDLE_MAX = 30;
+
+/**
+ * Why a handle is not acceptable, or null when it is.
+ *
+ * The character set is the one that survives being part of a URL without
+ * being escaped into something nobody can read out loud. A handle is public
+ * and permanent-ish, so it is worth being strict at the one moment somebody
+ * types it.
+ */
+export function handleProblem(raw: string): string | null {
+  const h = normalizeHandle(raw);
+  if (!h) return 'Pick a handle. It is the address people reach your page at.';
+  if (h.length < HANDLE_MIN) return `A handle needs at least ${HANDLE_MIN} characters.`;
+  if (h.length > HANDLE_MAX) return `A handle can be at most ${HANDLE_MAX} characters.`;
+  if (!/^[a-z0-9._-]+$/.test(h)) {
+    return 'Use letters, numbers, dots, underscores and hyphens only.';
+  }
+  if (!/^[a-z0-9]/.test(h)) return 'Start the handle with a letter or a number.';
+  return null;
+}
+
+/** The page this handle resolves to, for showing the creator their own link. */
+export const creatorPageUrl = (handle: string) =>
+  `https://spoondrop.app/@${normalizeHandle(handle)}`;
 
 export async function getCreatorProfile(): Promise<CreatorProfile | null> {
   const user = await getCurrentUser();
@@ -81,6 +115,14 @@ export async function updateCreatorProfile(p: CreatorProfile): Promise<SaveResul
     ['default_recipe_price_cents'],
   );
 
-  if (error) return { error };
+  if (error) {
+    // Postgres reports a taken handle as a unique-violation naming the index.
+    // The raw message mentions "duplicate key value violates unique
+    // constraint", which tells a creator nothing they can act on.
+    if (/profiles_username_unique|duplicate key/i.test(error)) {
+      return { error: `@${normalizeHandle(p.username)} is already taken. Pick another handle.` };
+    }
+    return { error };
+  }
   return { ok: true, degraded };
 }

@@ -5,7 +5,11 @@ import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { useAuth } from '../../lib/auth';
 import { pickAndUploadImage } from '../../lib/storage';
-import { getCreatorProfile, updateCreatorProfile, CreatorProfile, emptyCreatorProfile } from '../../lib/creatorProfile';
+import * as Clipboard from 'expo-clipboard';
+import {
+  getCreatorProfile, updateCreatorProfile, CreatorProfile, emptyCreatorProfile,
+  handleProblem, normalizeHandle, creatorPageUrl,
+} from '../../lib/creatorProfile';
 import { RECIPE_PRICE_TIERS, CREATOR_SUB_TIERS, feeBreakdown, usd } from '../../lib/pricing';
 import { HEADER_TOP } from '../../lib/layout';
 
@@ -16,6 +20,7 @@ export default function EditCreatorProfileScreen() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
+  const [copied, setCopied] = useState(false);
 
   useEffect(() => {
     (async () => {
@@ -35,7 +40,20 @@ export default function EditCreatorProfileScreen() {
     if (url) set('avatarUrl', url);
   };
 
+  const copyPageUrl = async () => {
+    await Clipboard.setStringAsync(creatorPageUrl(profile.username));
+    setCopied(true);
+    setTimeout(() => setCopied(false), 1800);
+  };
+
   const save = async () => {
+    // The handle is the one field that cannot be left blank: it is the
+    // address of the creator's public page, and without it there is no page.
+    const problem = handleProblem(profile.username);
+    if (problem) {
+      Alert.alert('Check your handle', problem);
+      return;
+    }
     setSaving(true);
     const result = await updateCreatorProfile(profile);
     setSaving(false);
@@ -101,14 +119,35 @@ export default function EditCreatorProfileScreen() {
             <TextInput
               style={styles.handleInput}
               value={profile.username}
-              onChangeText={t => set('username', t.replace(/^@+/, ''))}
+              // Normalised as it is typed rather than silently on save, so
+              // what the creator sees is what their address will be.
+              onChangeText={t => set('username', normalizeHandle(t))}
               placeholder="timcooks"
               placeholderTextColor="#999"
               autoCapitalize="none"
               autoCorrect={false}
+              maxLength={30}
             />
           </View>
-          <Text style={styles.hint}>Shown on every recipe you publish.</Text>
+          {handleProblem(profile.username) ? (
+            <Text style={styles.hint}>
+              Shown on every recipe you publish, and it is your page's address.
+            </Text>
+          ) : (
+            <TouchableOpacity style={styles.pageRow} onPress={copyPageUrl} activeOpacity={0.7}>
+              <Ionicons name="link-outline" size={15} color="#F2701E" />
+              <Text style={styles.pageUrl} numberOfLines={1}>
+                spoondrop.app/@{normalizeHandle(profile.username)}
+              </Text>
+              <Text style={styles.pageCopy}>{copied ? 'Copied' : 'Copy'}</Text>
+            </TouchableOpacity>
+          )}
+          {!handleProblem(profile.username) && (
+            <Text style={styles.hint}>
+              Your public page. Put it in your Instagram or TikTok bio — anyone can open it,
+              with or without the app.
+            </Text>
+          )}
         </Field>
 
         <Field label="Bio">
@@ -354,6 +393,13 @@ const styles = StyleSheet.create({
   input: { backgroundColor: '#FFF', borderRadius: 12, padding: 14, fontSize: 15, borderWidth: 1, borderColor: '#E0E0E0' },
   textArea: { minHeight: 100, paddingTop: 12 },
   hint: { fontSize: 12, color: '#999', marginTop: 6 },
+  pageRow: {
+    flexDirection: 'row', alignItems: 'center', gap: 7, marginTop: 8,
+    backgroundColor: '#FFF4EC', borderRadius: 10, borderWidth: 1, borderColor: '#F7DCC6',
+    paddingVertical: 9, paddingHorizontal: 11,
+  },
+  pageUrl: { flex: 1, fontSize: 13, fontWeight: '600', color: '#8A4B1E' },
+  pageCopy: { fontSize: 12, fontWeight: '700', color: '#F2701E' },
   handleRow: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#FFF', borderRadius: 12, borderWidth: 1, borderColor: '#E0E0E0', paddingLeft: 14 },
   handleAt: { fontSize: 15, color: '#888' },
   handleInput: { flex: 1, padding: 14, fontSize: 15 },

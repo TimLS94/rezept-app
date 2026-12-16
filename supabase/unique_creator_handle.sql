@@ -1,0 +1,70 @@
+-- ============================================================================
+-- One handle, one creator.
+--
+-- profiles.username is declared as plain `text`. Nothing stops two creators
+-- choosing the same handle, and until now nothing had to: the handle was a
+-- label printed next to a recipe.
+--
+-- It is now an address. website/creator.html serves spoondrop.app/@handle by
+-- looking the handle up and showing the first row it gets back. With two rows
+-- that is a coin toss, and the loser's page shows somebody else's face and
+-- somebody else's price. In the app it is worse: app/creator/[handle].tsx
+-- looks the handle up with .single(), which ERRORS on two rows rather than
+-- picking one, and falls through to a fuzzy match on the display name.
+--
+-- ── What this does ─────────────────────────────────────────────────────────
+-- Adds one unique index. No table is altered, no row is read, written or
+-- deleted, and no function is replaced.
+--
+--   lower(username)        — so TimCooks and timcooks cannot both exist. The
+--                            page matches case-insensitively, so without this
+--                            the two would be one address with two owners.
+--   where username is not null
+--                          — profiles without a handle are the normal case
+--                            and may be as many as they like.
+--
+-- ── Check before running ───────────────────────────────────────────────────
+-- The index cannot be created if a duplicate already exists. Find out first:
+--
+--   select lower(username) as handle, count(*)
+--   from public.profiles
+--   where username is not null
+--   group by 1 having count(*) > 1;
+--
+--   Wanted: no rows. If there are any, decide who keeps the handle and clear
+--   the other before running this file — do not let the index decide.
+--
+-- ── Order it against the app release ───────────────────────────────────────
+-- This introduces a refusal the shipped app has never seen. Saving a taken
+-- handle will fail with
+--
+--   duplicate key value violates unique constraint "profiles_username_unique"
+--
+-- and a build without the matching app change shows that sentence to the
+-- creator verbatim. The app change turns it into "@timcooks is already taken.
+-- Pick another handle." and refuses before the write even happens.
+--
+-- SHIP THE APP UPDATE FIRST, THEN RUN THIS. Nothing breaks the other way
+-- round — it is only ugly — but there is no reason to accept ugly.
+--
+-- Run in the Supabase SQL Editor.
+-- ============================================================================
+
+create unique index if not exists profiles_username_unique
+  on public.profiles (lower(username))
+  where username is not null;
+
+-- ── Verify ─────────────────────────────────────────────────────────────────
+-- Wanted: one row, indexdef mentioning lower(username) and the WHERE clause.
+--
+--   select indexname, indexdef
+--   from pg_indexes
+--   where schemaname = 'public'
+--     and tablename  = 'profiles'
+--     and indexname  = 'profiles_username_unique';
+--
+-- ── Undo ───────────────────────────────────────────────────────────────────
+-- Dropping an index loses nothing: it holds no data of its own, only a
+-- lookup over data that stays exactly where it is.
+--
+--   drop index if exists public.profiles_username_unique;

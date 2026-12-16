@@ -116,6 +116,30 @@ the app only on builds installed after 2026-12-15. The page covers the rest.
 
 ---
 
+## Public creator pages — `spoondrop.app/@handle`
+
+One file, one route, no per-creator generation: `website/creator.html` reads
+the handle out of the path and fetches the profile and recipe list at load.
+A creator's address therefore works the moment two things are true —
+`is_creator` and a handle — with nothing to deploy.
+
+| Piece | Where | Notes |
+|---|---|---|
+| The page | `website/creator.html` | Anon key in the source, as in the app. Reads the same public column subset as `app/creator/[handle].tsx`, never `select('*')` |
+| Routing | `website/_redirects` | `/@* -> /creator.html 200`. A rewrite, not a redirect, so the path still carries the handle |
+| Handle required | `app/creator/profile.tsx`, `lib/creatorProfile.ts` | `handleProblem()`. Lower-cased as it is typed, so what is shown is what is stored |
+| Uniqueness | `supabase/unique_creator_handle.sql` | **Not run yet.** Without it two creators can claim one address |
+
+Only live recipes are listed (`is_active`), and paid ones show as a title and
+a photo — ingredients and steps are never fetched.
+
+**Known limits.** The link preview is static: a share shows "SpoonDrop", not
+the creator, because the page is built in the browser and a preview does not
+wait. And `/@*` is not in the AASA, so the link opens a browser even on a
+phone with the app installed.
+
+---
+
 ## Database: what is actually live
 
 `supabase/` holds 73 SQL files and **the filename tells you nothing about
@@ -135,6 +159,7 @@ checked in December. Verify before relying on any of them.
 | Creator-safe deletion | `delete_account_creator_safe.sql` | ✅ run 2026-12-14. `select pg_get_function_result('public.delete_account'::regproc)` → **jsonb** |
 | Recipe takedown without deletion | `recipe_active.sql` | `is_active` column on recipes |
 | Paid content gate | `get_recipe_full.sql` | Server-side; the client gate alone is not the gate |
+| One handle, one creator | `unique_creator_handle.sql` | ❌ **NOT RUN.** Ship the app update that makes the handle required first — otherwise a taken handle shows the raw Postgres message |
 
 **A thing to know before adding a column to `recipes`:** `select` was revoked
 wholesale by `lock_recipe_content.sql` and is granted column by column since. A
