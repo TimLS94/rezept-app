@@ -16,7 +16,7 @@ import {
   Platform,
 } from 'react-native';
 import { router } from 'expo-router';
-import { supabase, getCurrentUser } from '../lib/supabase';
+import { supabase, getCurrentUser, AUTH_REDIRECT } from '../lib/supabase';
 import { pickAndUploadImage } from '../lib/storage';
 import { runtimeLabel } from '../lib/version';
 import * as Updates from 'expo-updates';
@@ -255,7 +255,7 @@ export default function SettingsScreen() {
     // page.
     const { error } = await supabase.auth.updateUser(
       { email: target },
-      { emailRedirectTo: 'https://spoondrop.app/auth-callback' },
+      { emailRedirectTo: AUTH_REDIRECT },
     );
     setSavingEmail(false);
     if (error) {

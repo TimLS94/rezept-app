@@ -11,6 +11,20 @@ const AsyncStorageAdapter = {
   removeItem: (key: string) => AsyncStorage.removeItem(key),
 };
 
+/**
+ * Where a confirmation link in an email lands.
+ *
+ * Deliberately not the app's own scheme. A link opened on a computer cannot
+ * start an app on a phone, so spoondrop:// in a desktop browser is a dead end
+ * with an error page — which is exactly what people hit. This is a real web
+ * page, listed in website/.well-known/apple-app-site-association, so a phone
+ * opens the app and everything else reads the page.
+ *
+ * It must also be listed under Authentication → URL Configuration → Redirect
+ * URLs in Supabase, or the redirect is refused before it reaches the browser.
+ */
+export const AUTH_REDIRECT = 'https://spoondrop.app/auth-callback';
+
 export const supabase = createClient(supabaseUrl, supabaseAnonKey, {
   auth: {
     storage: AsyncStorageAdapter,

@@ -110,6 +110,20 @@ without custom SMTP.
 | Redirect allow-list | Supabase → Authentication → URL Configuration | `https://spoondrop.app/auth-callback` must be listed or Supabase refuses the redirect |
 | Confirmation page | `website/auth-callback.html` | What the link opens. Listed in the AASA, so a phone opens the app and a computer reads the page instead of an error |
 | Code entry | `app/settings.tsx` | `{{ .Token }}` in the Change Email template. Secure email change asks **both** addresses, each with its own code |
+| Where links land | `lib/supabase.ts` → `AUTH_REDIRECT` | One constant for every auth email. Never the app scheme: a computer cannot open `spoondrop://` |
+
+**Three templates, not one.** They are edited separately and it is easy to
+fix one and think the others followed:
+
+| What the user does | Supabase template | Needs `{{ .Token }}`? |
+|---|---|---|
+| Changes their email | Change Email Address | Yes — `app/settings.tsx` asks for a code |
+| Taps "Forgot your password?" | **Magic Link** | Yes — it calls `signInWithOtp`, not `resetPasswordForEmail`, and both login screens ask for a code |
+| Signs up | Confirm signup | No — the app tells them to tap the link |
+
+There is no password-reset flow at all, deliberately: recovery signs you in
+with a code, and the password is then changed in Settings. `resetPasswordForEmail`
+appears nowhere in the app.
 
 iOS reads the AASA at install or update, so the `/auth-callback*` path reaches
 the app only on builds installed after 2026-12-15. The page covers the rest.

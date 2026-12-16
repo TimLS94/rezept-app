@@ -3,7 +3,7 @@ import { View, Text, StyleSheet, TextInput, TouchableOpacity, Image, KeyboardAvo
 import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { HEADER_TOP } from '../lib/layout';
-import { supabase } from '../lib/supabase';
+import { supabase, AUTH_REDIRECT } from '../lib/supabase';
 import * as WebBrowser from 'expo-web-browser';
 import * as AuthSession from 'expo-auth-session';
 import * as AppleAuthentication from 'expo-apple-authentication';
@@ -56,7 +56,7 @@ export default function LoginScreen() {
           email,
           password,
           options: {
-            emailRedirectTo: AuthSession.makeRedirectUri({ native: 'spoondrop://' }),
+            emailRedirectTo: AUTH_REDIRECT,
           },
         });
         if (error) throw error;
@@ -79,12 +79,14 @@ export default function LoginScreen() {
     setLoading(true);
     const { error } = await supabase.auth.signInWithOtp({
       email,
+      // The code is the path that works. The link is the fallback, and it has
+      // to land somewhere a desktop browser can actually open.
       // Someone recovering an account must not be able to create a new one by
       // mistyping their address. With shouldCreateUser on, a typo signed them
       // into a fresh empty account that looked like their own with everything
       // gone — the worst possible answer to "I forgot my password". While
       // signing up, creating the account is the entire point.
-      options: { shouldCreateUser: !isLogin },
+      options: { shouldCreateUser: !isLogin, emailRedirectTo: AUTH_REDIRECT },
     });
     setLoading(false);
     if (error) {

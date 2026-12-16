@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { View, Text, StyleSheet, TextInput, TouchableOpacity, Image, KeyboardAvoidingView, Platform, ScrollView, Alert, ActivityIndicator } from 'react-native';
 import { router } from 'expo-router';
-import { supabase } from '../lib/supabase';
+import { supabase, AUTH_REDIRECT } from '../lib/supabase';
 import { useAuth } from '../lib/auth';
 import { landAfterAuth } from '../lib/nav';
 
@@ -54,6 +54,7 @@ export default function InfluencerLoginScreen() {
         const { data, error } = await supabase.auth.signUp({
           email,
           password,
+          options: { emailRedirectTo: AUTH_REDIRECT },
         });
         if (error) throw error;
         if (data.user) await promoteToCreator(data.user.id);
@@ -78,7 +79,7 @@ export default function InfluencerLoginScreen() {
       email,
       // Same reasoning as the main login: a mistyped address during recovery
       // must not quietly create a second account.
-      options: { shouldCreateUser: !isLogin },
+      options: { shouldCreateUser: !isLogin, emailRedirectTo: AUTH_REDIRECT },
     });
     setLoading(false);
     if (error) {
