@@ -128,7 +128,7 @@ A creator's address therefore works the moment two things are true —
 | The page | `website/creator.html` | Anon key in the source, as in the app. Reads the same public column subset as `app/creator/[handle].tsx`, never `select('*')` |
 | Routing | `website/_redirects` | `/@* -> /creator.html 200`. A rewrite, not a redirect, so the path still carries the handle |
 | Handle required | `app/creator/profile.tsx`, `lib/creatorProfile.ts` | `handleProblem()`. Lower-cased as it is typed, so what is shown is what is stored |
-| Uniqueness | `supabase/unique_creator_handle.sql` | **Not run yet.** Without it two creators can claim one address |
+| Uniqueness | `supabase/unique_creator_handle.sql` | ✅ live since 2026-12-16. Without it two creators could claim one address |
 
 Only live recipes are listed (`is_active`), and paid ones show as a title and
 a photo — ingredients and steps are never fetched.
@@ -159,7 +159,7 @@ checked in December. Verify before relying on any of them.
 | Creator-safe deletion | `delete_account_creator_safe.sql` | ✅ run 2026-12-14. `select pg_get_function_result('public.delete_account'::regproc)` → **jsonb** |
 | Recipe takedown without deletion | `recipe_active.sql` | `is_active` column on recipes |
 | Paid content gate | `get_recipe_full.sql` | Server-side; the client gate alone is not the gate |
-| One handle, one creator | `unique_creator_handle.sql` | ❌ **NOT RUN.** Excludes `''` as well as null: `app/settings.tsx` used to store a blank handle as the empty string, and runtime 1.0.0 clients still do forever |
+| One handle, one creator | `unique_creator_handle.sql` | ✅ run 2026-12-16. Excludes `''` as well as null, because runtime 1.0.0 clients store a blank handle as the empty string forever. `select indexdef from pg_indexes where indexname = 'profiles_username_unique'` |
 
 **A thing to know before adding a column to `recipes`:** `select` was revoked
 wholesale by `lock_recipe_content.sql` and is granted column by column since. A
