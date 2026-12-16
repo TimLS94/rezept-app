@@ -1,0 +1,271 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SpoonDrop</title>
+<meta name="description" content="Recipes on SpoonDrop. Cook them, scale them to your household, and let the shopping list add itself up.">
+<meta property="og:title" content="SpoonDrop">
+<meta property="og:description" content="Recipes you can actually cook from.">
+<meta property="og:type" content="profile">
+<link rel="stylesheet" href="/style.css">
+<style>
+/* Page-local, so style.css stays the shared chrome and nothing else inherits
+   a layout that only this page needs. */
+.creator-top { display:grid; grid-template-columns:1fr; gap:26px; padding:30px 0 6px; }
+/* Below 900px the offer stacks under the identity. Above it, the two sit side
+   by side: the bio is capped at 52ch for readability, which on a wide screen
+   leaves the right half empty unless something is put there. */
+@media (min-width:900px){ .creator-top { grid-template-columns:1.2fr .8fr; gap:46px; align-items:start; } }
+.creator-hero { display:flex; gap:30px; align-items:flex-start; flex-wrap:wrap; }
+.avatar { width:116px; height:116px; border-radius:50%; object-fit:cover; flex:none;
+          border:3px solid var(--surface); background:var(--sunk);
+          box-shadow:0 14px 34px -14px rgba(22,33,59,.45); }
+.creator-id { flex:1 1 330px; min-width:0; }
+.creator-id h1 { font-size:clamp(30px,5vw,50px); margin:0 0 5px; }
+.handle { font-size:15px; color:var(--muted); margin:0 0 15px; }
+/* The bio is typed with real line breaks in the Studio; collapsing them would
+   turn four deliberate lines into one paragraph nobody wrote. */
+.bio { white-space:pre-line; font-size:15.5px; color:var(--muted); max-width:52ch; margin:0 0 20px; }
+.stats { display:flex; gap:30px; margin:0 0 20px; }
+.stat b { font-family:var(--display); font-size:27px; color:var(--navy); display:block; line-height:1.08; }
+.stat span { font-size:11.5px; letter-spacing:.1em; text-transform:uppercase; color:var(--muted); }
+.socials { display:flex; gap:10px; flex-wrap:wrap; }
+.social { display:inline-flex; align-items:center; gap:7px; background:var(--surface);
+          border:1px solid var(--line); border-radius:22px; padding:8px 14px;
+          font-size:13.5px; font-weight:600; color:var(--navy); text-decoration:none; }
+.social:hover, .social:focus-visible { border-color:var(--accent); color:var(--accent); }
+.social svg { width:16px; height:16px; flex:none; }
+.join { background:var(--surface); border:1.5px solid var(--brand); border-radius:16px;
+        padding:24px; display:flex; flex-direction:column; align-items:flex-start; gap:13px; }
+.join .amt { font-family:var(--display); font-size:38px; color:var(--navy); line-height:1; }
+.join .per { font-size:13px; color:var(--muted); margin-top:-9px; }
+.join p { margin:0; font-size:14.5px; color:var(--muted); }
+.join .free { font-size:13.5px; color:var(--green); font-weight:600; }
+.join .cta { margin-top:4px; }
+
+/* Two columns on a phone, not one: a creator with a hundred recipes turns a
+   single column into a scroll nobody finishes. Wider screens go back to
+   filling the row with whatever fits. */
+.grid { display:grid; grid-template-columns:repeat(2,1fr); gap:13px; }
+@media (min-width:700px){ .grid { grid-template-columns:repeat(auto-fill,minmax(228px,1fr)); gap:18px; } }
+.card { background:var(--surface); border:1px solid var(--line); border-radius:16px;
+        overflow:hidden; display:flex; flex-direction:column; }
+/* aspect-ratio with object-fit, so a tall photo is cropped rather than
+   stretching the card to its own height — the mistake the guide page made. */
+.card .ph { aspect-ratio:4/3; width:100%; object-fit:cover; display:block; background:var(--sunk); }
+.card .ph-none { aspect-ratio:4/3; background:var(--sunk);
+                 display:flex; align-items:center; justify-content:center; font-size:30px; }
+.card .body { padding:12px 13px 14px; display:flex; flex-direction:column; gap:7px; flex:1; }
+@media (min-width:700px){ .card .body { padding:14px 15px 16px; } }
+.card h3 { font-size:14.5px; line-height:1.3; margin:0; text-wrap:balance; }
+@media (min-width:700px){ .card h3 { font-size:15.5px; } }
+.card .meta { font-size:12.5px; color:var(--muted); margin-top:auto; }
+.locked { display:inline-flex; align-items:center; gap:5px; align-self:flex-start;
+          background:#FFF3E9; color:#8A4B1E; border:1px solid #F5D9C2;
+          border-radius:10px; padding:3px 9px; font-size:11px; font-weight:700;
+          letter-spacing:.04em; text-transform:uppercase; }
+.state { padding:70px 0; text-align:center; color:var(--muted); }
+.state h2 { margin-bottom:10px; }
+.more { font-size:14px; color:var(--muted); margin-top:26px; }
+</style>
+</head><body>
+
+<div class="wrap">
+  <header class="site">
+    <a class="mark" href="/">SPOON<span>DROP</span></a>
+    <nav>
+      <a href="/#how">How it works</a>
+      <a href="/#price">Price</a>
+      <a href="/guide">Guide</a>
+      <a href="/support">Support</a>
+    </nav>
+  </header>
+</div>
+
+<main id="app">
+  <div class="wrap"><div class="state"><p>Loading…</p></div></div>
+</main>
+
+<footer class="site">
+  <div class="wrap">
+    <a href="/guide">Guide</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a><a href="/imprint">Legal notice</a><a href="/support">Support</a>
+    <p>© 2026 Lion Lane LLC · Greene, New York · <a href="mailto:team@spoondrop.app">team@spoondrop.app</a></p>
+  </div>
+</footer>
+
+<script>
+// This key is the Supabase *anon* key. It is public by design: it is compiled
+// into the iOS app that anyone can download, and it grants nothing on its own
+// — every read is still decided by row-level security on the server. The
+// columns below are the same public subset the in-app creator page reads
+// (app/creator/[handle].tsx), not select('*'), which the profiles grant
+// deliberately refuses.
+const SUPABASE_URL = 'https://lcjnrpakgyxlagbdigmz.supabase.co';
+const ANON = 'sb_publishable__Pws7wDJkCLAtg3aiR3TyQ_vO5N86bp';
+const APP_STORE = 'https://apps.apple.com/us/app/spoondrop/id6801060048';
+
+const PROFILE_COLS =
+  'id,full_name,username,avatar_url,bio,instagram_url,tiktok_url,website,' +
+  'is_creator,subscription_enabled,subscription_price_cents,default_recipe_price_cents';
+const RECIPE_COLS =
+  'id,title,image_url,prep_time,cook_time,servings,difficulty,is_paid,price_cents,is_active';
+
+const MAX_SHOWN = 48;
+
+const api = (path, init) => fetch(SUPABASE_URL + '/rest/v1/' + path, Object.assign({
+  headers: { apikey: ANON, Authorization: 'Bearer ' + ANON },
+}, init || {})).then(r => r.ok ? r.json() : Promise.reject(r.status));
+
+// Everything from the database is somebody else's text. It goes in through
+// textContent or through this, never through innerHTML unescaped.
+const esc = s => String(s == null ? '' : s)
+  .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+  .replace(/"/g, '&quot;');
+
+const money = c => '$' + (c / 100).toFixed(2).replace(/\.00$/, '');
+
+// A creator types "dadsfoodtoday" or a full URL into the Studio. Both have to
+// become something a browser can follow.
+function socialHref(value, base) {
+  const v = String(value || '').trim();
+  if (!v) return null;
+  if (/^https?:\/\//i.test(v)) return v;
+  return base + v.replace(/^@+/, '');
+}
+
+const ICONS = {
+  instagram: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="2" width="20" height="20" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1.2" fill="currentColor" stroke="none"/></svg>',
+  tiktok: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M16.5 2h-3v13.2a2.8 2.8 0 1 1-2.1-2.7V9.4a6 6 0 1 0 5.1 5.9V8.9a7 7 0 0 0 4 1.3V7.1a4 4 0 0 1-4-4.1V2z"/></svg>',
+  web: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9.5"/><path d="M2.6 12h18.8M12 2.5c4 4.6 4 14.4 0 19M12 2.5c-4 4.6-4 14.4 0 19"/></svg>',
+};
+
+function notFound(handle) {
+  document.getElementById('app').innerHTML =
+    '<div class="wrap narrow"><div class="state">' +
+    '<h2>No creator here</h2>' +
+    '<p>We could not find <strong>@' + esc(handle) + '</strong> on SpoonDrop. ' +
+    'The handle may have changed since this link was made.</p>' +
+    '<p style="margin-top:26px"><a class="cta" href="/">Go to SpoonDrop →</a></p>' +
+    '</div></div>';
+}
+
+function render(c, recipes, members) {
+  const name = c.full_name || c.username;
+  document.title = name + ' · SpoonDrop';
+
+  const socials = [
+    { href: socialHref(c.instagram_url, 'https://instagram.com/'), icon: 'instagram', label: 'Instagram' },
+    { href: socialHref(c.tiktok_url, 'https://tiktok.com/@'), icon: 'tiktok', label: 'TikTok' },
+    { href: socialHref(c.website, 'https://'), icon: 'web', label: 'Website' },
+  ].filter(s => s.href);
+
+  const free = recipes.filter(r => !r.is_paid).length;
+
+  let html = '<div class="wrap"><div class="creator-top"><div class="creator-hero">';
+  html += c.avatar_url
+    ? '<img class="avatar" src="' + esc(c.avatar_url) + '" alt="" width="116" height="116">'
+    : '<div class="avatar"></div>';
+  html += '<div class="creator-id">';
+  html += '<h1>' + esc(name) + '</h1>';
+  html += '<p class="handle">@' + esc(c.username) + ' on SpoonDrop</p>';
+  if (c.bio) html += '<p class="bio">' + esc(c.bio) + '</p>';
+
+  html += '<div class="stats">';
+  html += '<div class="stat"><b>' + recipes.length + '</b><span>Recipe' + (recipes.length === 1 ? '' : 's') + '</span></div>';
+  if (free) html += '<div class="stat"><b>' + free + '</b><span>Free to cook</span></div>';
+  if (members) html += '<div class="stat"><b>' + members + '</b><span>Member' + (members === 1 ? '' : 's') + '</span></div>';
+  html += '</div>';
+
+  if (socials.length) {
+    html += '<div class="socials">' + socials.map(s =>
+      '<a class="social" href="' + esc(s.href) + '" target="_blank" rel="noopener noreferrer">' +
+      ICONS[s.icon].replace('<svg', '<svg aria-hidden="true"') + esc(s.label) + '</a>').join('') + '</div>';
+  }
+  html += '</div></div>';  // creator-id, creator-hero
+
+  html += '<aside class="join">';
+  if (c.subscription_enabled && c.subscription_price_cents) {
+    html += '<div class="amt">' + money(c.subscription_price_cents) + '</div>' +
+            '<div class="per">per month</div>' +
+            '<p>Membership unlocks every recipe ' + esc(name) + ' publishes, inside the SpoonDrop app.</p>';
+    // Saying this out loud costs nothing and is true: most of the catalogue
+    // is free. A page that hides that reads like a paywall, which it is not.
+    if (free) html += '<p class="free">' + free + ' of them are free to cook — no membership needed.</p>';
+  } else {
+    html += '<p>Cook these in SpoonDrop — scaled to your household, with the shopping list adding itself up.</p>';
+  }
+  html += '<a class="cta" href="' + APP_STORE + '">Get SpoonDrop →</a>';
+  html += '</aside></div></div>';  // join, creator-top, wrap
+
+  const shown = recipes.slice(0, MAX_SHOWN);
+  html += '<section><div class="wrap">';
+  html += '<p class="eyebrow">Recipes</p>';
+  html += '<h2>What ' + esc(name) + ' cooks</h2>';
+  if (!shown.length) {
+    html += '<p class="sub">Nothing published yet.</p>';
+  } else {
+    html += '<div class="grid">' + shown.map(r => {
+      const mins = (r.prep_time || 0) + (r.cook_time || 0);
+      const bits = [];
+      if (mins) bits.push(mins + ' min');
+      if (r.servings) bits.push('Serves ' + r.servings);
+      if (r.difficulty) bits.push(esc(r.difficulty));
+      return '<article class="card">' +
+        (r.image_url
+          ? '<img class="ph" src="' + esc(r.image_url) + '" alt="" loading="lazy">'
+          : '<div class="ph-none">🍳</div>') +
+        '<div class="body">' +
+        (r.is_paid ? '<span class="locked">Members only</span>' : '') +
+        '<h3>' + esc(r.title) + '</h3>' +
+        (bits.length ? '<p class="meta">' + bits.join(' · ') + '</p>' : '') +
+        '</div></article>';
+    }).join('') + '</div>';
+    if (recipes.length > shown.length) {
+      html += '<p class="more">Showing ' + shown.length + ' of ' + recipes.length +
+              ' — the rest are in the app.</p>';
+    }
+  }
+  html += '</div></section>';
+
+  document.getElementById('app').innerHTML = html;
+}
+
+(async function () {
+  // Netlify rewrites /@handle to this file and leaves the address alone, so
+  // the path is still where the handle is.
+  const handle = decodeURIComponent(location.pathname.replace(/^\/+@?/, '').replace(/\/+$/, ''));
+  if (!handle) { location.replace('/'); return; }
+
+  // Handles are case-insensitive: people capitalise their own name in a bio,
+  // and /@DadsFoodToday must reach the same page as /@dadsfoodtoday. ilike
+  // does that, but it is a LIKE pattern, so _ and % have to be escaped or a
+  // handle containing one would match other people's.
+  const pattern = handle
+    .replace(/[^A-Za-z0-9._-]/g, '')
+    .replace(/[\\%_]/g, c => '\\' + c);
+  if (!pattern) { notFound(handle); return; }
+
+  try {
+    const rows = await api('profiles?select=' + PROFILE_COLS +
+      '&username=ilike.' + encodeURIComponent(pattern) + '&is_creator=eq.true&limit=1');
+    const c = rows[0];
+    if (!c) { notFound(handle); return; }
+
+    // Only live recipes. A recipe taken down under the content policy must not
+    // reappear here just because this page is served from somewhere else.
+    const [recipes, members] = await Promise.all([
+      api('recipes?select=' + RECIPE_COLS + '&influencer_id=eq.' + c.id +
+          '&is_active=eq.true&order=created_at.desc'),
+      api('rpc/creator_subscriber_count', {
+        method: 'POST',
+        headers: { apikey: ANON, Authorization: 'Bearer ' + ANON, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ p_creator_id: c.id }),
+      }).catch(() => 0),
+    ]);
+    render(c, recipes || [], members || 0);
+  } catch (e) {
+    notFound(handle);
+  }
+})();
+</script>
+</body></html>

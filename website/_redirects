@@ -1,0 +1,6 @@
+# A creator's own address: spoondrop.app/@dadsfoodtoday
+#
+# 200, not 301 — a rewrite, so the address bar keeps the handle and the page
+# can read it back out of the path. A redirect would throw it away before the
+# page ever loaded.
+/@*   /creator.html   200
