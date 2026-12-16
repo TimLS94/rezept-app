@@ -159,7 +159,7 @@ checked in December. Verify before relying on any of them.
 | Creator-safe deletion | `delete_account_creator_safe.sql` | ✅ run 2026-12-14. `select pg_get_function_result('public.delete_account'::regproc)` → **jsonb** |
 | Recipe takedown without deletion | `recipe_active.sql` | `is_active` column on recipes |
 | Paid content gate | `get_recipe_full.sql` | Server-side; the client gate alone is not the gate |
-| One handle, one creator | `unique_creator_handle.sql` | ❌ **NOT RUN.** Ship the app update that makes the handle required first — otherwise a taken handle shows the raw Postgres message |
+| One handle, one creator | `unique_creator_handle.sql` | ❌ **NOT RUN.** Excludes `''` as well as null: `app/settings.tsx` used to store a blank handle as the empty string, and runtime 1.0.0 clients still do forever |
 
 **A thing to know before adding a column to `recipes`:** `select` was revoked
 wholesale by `lock_recipe_content.sql` and is granted column by column since. A

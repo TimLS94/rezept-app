@@ -20,16 +20,33 @@
 --                            page matches case-insensitively, so without this
 --                            the two would be one address with two owners.
 --   where username is not null
---                          — profiles without a handle are the normal case
+--     and username <> ''   — profiles without a handle are the normal case
 --                            and may be as many as they like.
+--
+--                            The empty string is not a theoretical case. The
+--                            profile editor in app/settings.tsx — shown to
+--                            EVERY user, not just creators — wrote
+--                            `username.trim()` straight through, so a blank
+--                            field stored '' rather than null. Index only
+--                            `username is not null` and the second ordinary
+--                            person to tap Save on their own profile is
+--                            refused, with their handle field empty and
+--                            nothing on screen to explain it. Fixed in the
+--                            app as well, but the index must not depend on
+--                            every client being up to date.
 --
 -- ── Check before running ───────────────────────────────────────────────────
 -- The index cannot be created if a duplicate already exists. Find out first:
 --
 --   select lower(username) as handle, count(*)
 --   from public.profiles
---   where username is not null
+--   where username is not null and username <> ''
 --   group by 1 having count(*) > 1;
+--
+--   And blank handles stored as the empty string, which this index ignores
+--   but which should not be there either:
+--
+--   select count(*) from public.profiles where username = '';
 --
 --   Wanted: no rows. If there are any, decide who keeps the handle and clear
 --   the other before running this file — do not let the index decide.
@@ -52,7 +69,7 @@
 
 create unique index if not exists profiles_username_unique
   on public.profiles (lower(username))
-  where username is not null;
+  where username is not null and username <> '';
 
 -- ── Verify ─────────────────────────────────────────────────────────────────
 -- Wanted: one row, indexdef mentioning lower(username) and the WHERE clause.

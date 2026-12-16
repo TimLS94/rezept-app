@@ -21,6 +21,7 @@ import { pickAndUploadImage } from '../lib/storage';
 import { runtimeLabel } from '../lib/version';
 import * as Updates from 'expo-updates';
 import { useAuth, canUploadRecipes } from '../lib/auth';
+import { normalizeHandle, handleProblem } from '../lib/creatorProfile';
 import { restorePurchases, grantPlatformEntitlement, revokePlatformEntitlement } from '../lib/purchases';
 import Paywall from '../components/Paywall';
 import { HEADER_TOP } from '../lib/layout';
@@ -205,20 +206,41 @@ export default function SettingsScreen() {
 
   const saveProfile = async () => {
     if (!userId) return;
+
+    // A blank handle has to be stored as null, never as ''. To a unique index
+    // two accounts both holding '' are two accounts holding the same handle,
+    // so the second person to save would be refused for a reason they could
+    // not possibly see: their handle field was empty.
+    const handle = normalizeHandle(username);
+    if (handle) {
+      const problem = handleProblem(handle);
+      if (problem) {
+        Alert.alert('Check your handle', problem);
+        return;
+      }
+    }
+
     setSavingProfile(true);
     const { error } = await supabase
       .from('profiles')
       .update({
         full_name: fullName.trim(),
-        username: username.trim().replace(/^@/, ''),
+        username: handle || null,
         avatar_url: avatarUrl.trim(),
       })
       .eq('id', userId);
     setSavingProfile(false);
-    Alert.alert(
-      error ? 'Could not save' : 'Saved',
-      error ? error.message : 'Your profile has been updated.'
-    );
+
+    if (error) {
+      Alert.alert(
+        'Could not save',
+        /profiles_username_unique|duplicate key/i.test(error.message)
+          ? `@${handle} is already taken. Pick another handle.`
+          : error.message,
+      );
+      return;
+    }
+    Alert.alert('Saved', 'Your profile has been updated.');
   };
 
   const changeEmail = async () => {
@@ -448,7 +470,9 @@ export default function SettingsScreen() {
             <TextInput
               style={[styles.input, styles.usernameInput]}
               value={username}
-              onChangeText={setUsername}
+              // Normalised as it is typed, so this field and the Creator
+              // Studio cannot disagree about what the same handle is.
+              onChangeText={t => setUsername(normalizeHandle(t))}
               placeholder="handle"
               placeholderTextColor="#999"
               autoCapitalize="none"
