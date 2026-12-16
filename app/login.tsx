@@ -71,6 +71,21 @@ export default function LoginScreen() {
     }
   };
 
+  /**
+   * "Forgot your password?" now resets a password.
+   *
+   * It used to switch to the passwordless code sign-in, which signs you in
+   * and leaves the old password in place. That code sign-in is still here, a
+   * line below, because an account created with Google or Apple has no
+   * password to reset and the code is the only way in.
+   */
+  const onForgotPassword = () => {
+    router.push({
+      pathname: '/reset-password',
+      params: email.trim() ? { email: email.trim() } : {},
+    });
+  };
+
   const sendCode = async () => {
     if (!email) {
       Alert.alert('Error', 'Please enter your email');
@@ -265,12 +280,24 @@ export default function LoginScreen() {
                   because a code is not the reset people expect. */}
               <TouchableOpacity
                 style={styles.forgotPassword}
-                onPress={() => { setMode('code'); setOtpSent(false); }}
+                onPress={isLogin ? onForgotPassword : () => { setMode('code'); setOtpSent(false); }}
               >
                 <Text style={styles.forgotPasswordText}>
                   {isLogin ? 'Forgot your password?' : 'Email me a login code instead'}
                 </Text>
               </TouchableOpacity>
+
+              {/* Kept reachable while signing in: somebody who joined with
+                  Google or Apple has no password, so resetting one is not
+                  what they need — a code is. */}
+              {isLogin && (
+                <TouchableOpacity
+                  style={styles.forgotPassword}
+                  onPress={() => { setMode('code'); setOtpSent(false); }}
+                >
+                  <Text style={styles.forgotPasswordText}>Or email me a sign-in code</Text>
+                </TouchableOpacity>
+              )}
 
               <TouchableOpacity
                 style={[styles.primaryButton, loading && styles.primaryButtonDisabled]}

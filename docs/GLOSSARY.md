@@ -111,6 +111,9 @@ file named, and every one of them has a real one.
 | What | Where | Notes |
 |---|---|---|
 | Sign in | `app/login.tsx`, `lib/auth.tsx` | Email, Google, Sign in with Apple. Guests may use the app without one |
+| Forgot your password | `app/reset-password.tsx` | `resetPasswordForEmail` → code or link → **sets a new password**. It used to only sign you in and leave the old one |
+| Sign in without a password | `app/login.tsx` (`mode='code'`) | Still there: a Google or Apple account has no password to reset |
+| Password rules | `lib/password.ts` | Shared by Settings and the reset screen, so the two cannot disagree |
 | Onboarding | `app/onboarding.tsx` | Seven questions, once, all skippable |
 | Preferences | `app/preferences.tsx`, `lib/preferences.ts` | Editing what onboarding asked |
 | Profile reading | `lib/profile.ts` | `profiles` grants only the columns a stranger may see |

@@ -69,6 +69,15 @@ export default function InfluencerLoginScreen() {
     }
   };
 
+  // Same change as the main login screen: the button that says it resets a
+  // password now does, instead of signing you in and leaving the old one.
+  const onForgotPassword = () => {
+    router.push({
+      pathname: '/reset-password',
+      params: email.trim() ? { email: email.trim() } : {},
+    });
+  };
+
   const sendCode = async () => {
     if (!email) {
       Alert.alert('Error', 'Please enter your email');
@@ -175,12 +184,21 @@ export default function InfluencerLoginScreen() {
 
               <TouchableOpacity
                 style={styles.forgotPassword}
-                onPress={() => { setMode('code'); setOtpSent(false); }}
+                onPress={isLogin ? onForgotPassword : () => { setMode('code'); setOtpSent(false); }}
               >
                 <Text style={styles.forgotPasswordText}>
                   {isLogin ? 'Forgot your password?' : 'Email me a login code instead'}
                 </Text>
               </TouchableOpacity>
+
+              {isLogin && (
+                <TouchableOpacity
+                  style={styles.forgotPassword}
+                  onPress={() => { setMode('code'); setOtpSent(false); }}
+                >
+                  <Text style={styles.forgotPasswordText}>Or email me a sign-in code</Text>
+                </TouchableOpacity>
+              )}
 
               <TouchableOpacity
                 style={[styles.primaryButton, loading && styles.primaryButtonDisabled]}

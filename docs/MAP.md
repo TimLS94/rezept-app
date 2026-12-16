@@ -112,18 +112,25 @@ without custom SMTP.
 | Code entry | `app/settings.tsx` | `{{ .Token }}` in the Change Email template. Secure email change asks **both** addresses, each with its own code |
 | Where links land | `lib/supabase.ts` → `AUTH_REDIRECT` | One constant for every auth email. Never the app scheme: a computer cannot open `spoondrop://` |
 
-**Three templates, not one.** They are edited separately and it is easy to
-fix one and think the others followed:
+**Four templates, and Supabase picks by the ACCOUNT's state, not by what the
+user was doing.** This is the single most confusing thing in the whole auth
+setup and it cost most of a day:
 
-| What the user does | Supabase template | Needs `{{ .Token }}`? |
+| What the user does | The call | Template Supabase sends |
 |---|---|---|
-| Changes their email | Change Email Address | Yes — `app/settings.tsx` asks for a code |
-| Taps "Forgot your password?" | **Magic Link** | Yes — it calls `signInWithOtp`, not `resetPasswordForEmail`, and both login screens ask for a code |
-| Signs up | Confirm signup | No — the app tells them to tap the link |
+| Signs up | `signUp` | Confirm sign up |
+| Signs in without a password | `signInWithOtp` | Magic link or OTP — **but Confirm sign up if the address is unconfirmed** |
+| Forgets their password | `resetPasswordForEmail` | Reset password |
+| Changes their email | `updateUser({ email })` | Change email address, **twice** — old and new address, each with its own code |
 
-There is no password-reset flow at all, deliberately: recovery signs you in
-with a code, and the password is then changed in Settings. `resetPasswordForEmail`
-appears nowhere in the app.
+`{{ .Token }}` is the 6-digit code and `{{ .ConfirmationURL }}` the link; a
+template may carry both, and all four do. A template without `{{ .Token }}`
+sends a link only — which is how a screen asking for six digits ended up
+paired with an email that had none.
+
+The recovery link does not just sign you in: `app/auth-callback.tsx` reads
+`type=recovery` and routes to `/reset-password`, because arriving signed in
+with the old password still set is the failure that started all this.
 
 iOS reads the AASA at install or update, so the `/auth-callback*` path reaches
 the app only on builds installed after 2026-12-15. The page covers the rest.

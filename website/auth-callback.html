@@ -88,6 +88,20 @@
     return;
   }
 
+  // A password reset opened on a computer is the one case where "confirmed"
+  // would be a lie. Nothing is set yet, and it cannot be set here — the new
+  // password is typed in the app. Saying "confirmed" sends somebody away
+  // believing they are done, with their old password still in place.
+  if (get('type') === 'recovery') {
+    state.textContent = '🔑';
+    headline.textContent = 'Finish in the app';
+    message.textContent = 'Open SpoonDrop on your phone and type the 6-digit code from the same email. '
+      + 'Your new password is set there — nothing has changed yet.';
+    open.hidden = false;
+    store.hidden = false;
+    return;
+  }
+
   state.textContent = '✓';
   headline.textContent = 'Confirmed';
   message.textContent = 'You can go back to SpoonDrop. If the app is open already, pull down to refresh.';

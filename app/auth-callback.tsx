@@ -49,6 +49,14 @@ export default function AuthCallbackScreen() {
           return;
         }
         await refresh();
+        // A recovery link signs you in, which is not what you asked for. You
+        // asked to change a password. Dropping somebody on the home screen
+        // here is how the old flow quietly failed: signed in, password
+        // untouched, and no sign that anything was left undone.
+        if (fields.type === 'recovery') {
+          router.replace({ pathname: '/reset-password', params: { step: 'password' } });
+          return;
+        }
         router.replace('/');
         return;
       }

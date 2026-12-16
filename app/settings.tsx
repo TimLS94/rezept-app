@@ -22,6 +22,7 @@ import { runtimeLabel } from '../lib/version';
 import * as Updates from 'expo-updates';
 import { useAuth, canUploadRecipes } from '../lib/auth';
 import { normalizeHandle, handleProblem } from '../lib/creatorProfile';
+import { passwordProblem } from '../lib/password';
 import { restorePurchases, grantPlatformEntitlement, revokePlatformEntitlement } from '../lib/purchases';
 import Paywall from '../components/Paywall';
 import { HEADER_TOP } from '../lib/layout';
@@ -331,12 +332,11 @@ export default function SettingsScreen() {
   };
 
   const changePassword = async () => {
-    if (password.length < 6) {
-      Alert.alert('Password too short', 'Use at least 6 characters.');
-      return;
-    }
-    if (password !== confirmPassword) {
-      Alert.alert('Passwords do not match', 'Please re-enter the same password.');
+    // Shared with the reset screen, so a password accepted in one place is
+    // accepted in the other.
+    const problem = passwordProblem(password, confirmPassword);
+    if (problem) {
+      Alert.alert('Check your password', problem);
       return;
     }
     setSavingPassword(true);
