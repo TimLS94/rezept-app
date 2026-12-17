@@ -1,6 +1,7 @@
 // Personal recipe book - users can save their own recipes
 import { supabase, getCurrentUser } from './supabase';
 import { Recipe, Ingredient, DietaryTag } from '../data/recipes';
+import { asMealSlot, MealSlot } from './mealSlots';
 
 export type MyRecipe = {
   id: string;
@@ -19,6 +20,9 @@ export type MyRecipe = {
   nutrition?: Recipe['nutrition'];
   cuisines?: string[];
   equipment?: string[];
+  /** Which meal of the day, when the owner said. Optional; the planner infers
+   *  one otherwise. See lib/mealSlots.ts. */
+  mealSlot?: MealSlot;
   // Index-aligned with `steps`. Null means "no timer on this step". Stored
   // inside the step object in the database, the same way creator recipes do it.
   stepTimers?: (number | null)[];
@@ -45,6 +49,7 @@ export type MyRecipeInput = {
   nutrition?: Recipe['nutrition'];
   cuisines?: string[];
   equipment?: string[];
+  mealSlot?: MealSlot;
   sourceUrl?: string;
 };
 
@@ -100,6 +105,7 @@ function mapDbRow(row: any): MyRecipe {
     cuisines: Array.isArray(row.cuisines) ? row.cuisines
       : row.cuisine ? [row.cuisine] : [],
     equipment: Array.isArray(row.equipment) ? row.equipment : [],
+    mealSlot: asMealSlot(row.meal_slot),
     sourceUrl: row.source_url,
     createdAt: row.created_at,
   };
@@ -135,6 +141,7 @@ export function snapshotToInput(row: any): MyRecipeInput {
     nutrition: r.nutrition,
     cuisines: r.cuisines,
     equipment: r.equipment,
+    mealSlot: r.mealSlot,
     sourceUrl: r.sourceUrl,
   };
 }
@@ -165,6 +172,7 @@ export function myRecipeToRecipe(myRecipe: MyRecipe): Recipe {
     nutrition: myRecipe.nutrition,
     cuisines: myRecipe.cuisines,
     equipment: myRecipe.equipment,
+    mealSlot: myRecipe.mealSlot,
     ingredients: myRecipe.ingredients,
     steps: myRecipe.steps,
     stepTimers: myRecipe.stepTimers,
@@ -263,6 +271,10 @@ export async function saveMyRecipe(input: MyRecipeInput): Promise<SaveResult> {
       nutrition: input.nutrition ?? null,
       cuisines: input.cuisines ?? null,
       equipment: input.equipment ?? null,
+      // undefined, not null: JSON.stringify drops the key entirely, so a
+      // recipe saved before supabase/recipe_meal_slot.sql has run still saves
+      // instead of failing on a column the database does not have yet.
+      meal_slot: input.mealSlot ?? undefined,
       instructions: packSteps(input.steps, input.stepTimers, input.stepImages),
       source_url: input.sourceUrl,
     })
@@ -293,6 +305,8 @@ export async function updateMyRecipe(id: string, input: Partial<MyRecipeInput>):
   if (input.nutrition !== undefined) updates.nutrition = input.nutrition;
   if (input.cuisines !== undefined) updates.cuisines = input.cuisines;
   if (input.equipment !== undefined) updates.equipment = input.equipment;
+  // `null` is a real answer here — it is how the picker says "cleared".
+  if (input.mealSlot !== undefined) updates.meal_slot = input.mealSlot ?? null;
   if (input.steps !== undefined)
     updates.instructions = packSteps(input.steps, input.stepTimers, input.stepImages);
 

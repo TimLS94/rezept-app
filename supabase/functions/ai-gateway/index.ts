@@ -193,10 +193,12 @@ Return a JSON object with this exact structure:
   "steps": ["Step 1 instruction", "Step 2 instruction", ...],
   "stepTimers": [<seconds or null for each step, same order and length as steps>],
   "cuisines": [<0-2 ids from: italian, mexican, american, chinese, japanese, thai, indian, mediterranean, greek, french, korean, vietnamese, middle-eastern, caribbean, german, bbq>],
+  "mealSlot": "breakfast" | "lunch" | "dinner" | "snack" | null,
   "equipment": ["<short plain name, e.g. air fryer, pizza stone, tortilla press>"]
 }
 
 Rules:
+- "mealSlot" is which meal of the day the dish is for. Use null when the source does not say and the dish genuinely suits more than one. A dessert, a sweet bake or a cookie is a snack, not a breakfast.
 - Extract ALL ingredients mentioned, even if amounts are vague (estimate reasonable amounts)
 - Convert spoken measurements to standard units
 - Categorize ingredients correctly (meat includes fish/seafood)
@@ -319,6 +321,31 @@ Rules:
 - If an amount is missing, assume a normal household quantity for that ingredient.
 - Round to whole numbers. Never return a range, a null or an explanation.`;
 
+// The weekly planner. The model picks; it never invents.
+//
+// Every other prompt in this file asks for a recipe to be written. This one
+// asks for a choice to be made out of recipes that already exist, and the
+// difference is the whole safety story: the answer is a list of indices into a
+// list we sent, so there is nothing to hallucinate. A recipe the user does not
+// own cannot appear in the plan, because it was never offered.
+const MEAL_PLAN_PROMPT = `You are building a weekly meal plan for one person from the recipes they already have.
+
+You will be given a numbered list of recipes and a request in the user's own words.
+
+Return ONLY this JSON, no markdown:
+{"meals": [{"i": <recipe number>, "day": <0-6>, "slot": "<slot>"}], "note": "<one short sentence or empty>"}
+
+Rules:
+- Choose ONLY from the numbered list. Never invent a recipe, never return a number that is not on it.
+- day 0 is Monday, 6 is Sunday. Fill every requested day and every requested slot.
+- Use only the slots the request asks for. Do not add a slot that was not asked for.
+- A recipe with a stated meal ("dinner", "breakfast") belongs in that slot and nowhere else. A recipe showing "-" has not been categorised: judge from its name which meal it suits, and keep desserts and sweets out of breakfast unless the request asks for them.
+- Never place the same recipe twice on one day. Across the week, repeat a recipe only when the list is too short to avoid it, and then as rarely as possible.
+- Honour the request's constraints as far as the list allows. "High protein" means prefer recipes tagged high-protein first, then the highest protein figures.
+- Tags are entered by hand and some are wrong. When a recipe's name plainly contradicts its tag — "vegetarian" on a dish named for salmon, chicken or shrimp — believe the name and leave it out of a plan that asked for that diet. Say so in the note.
+- Protein and calorie figures marked (est) are estimates, not measurements. Never present them as exact.
+- "note" is for the one compromise worth knowing about — too few breakfasts, a constraint the list could not meet, a recipe repeated. Plain language, no apology, no sales pitch. Empty string if the plan needed no compromise.`;
+
 // ── Gemini ────────────────────────────────────────────────────────────────
 // What a full recipe costs to write out, with room to spare.
 //
@@ -361,6 +388,65 @@ async function gemini(parts: unknown[], maxOutputTokens: number) {
 const imagePart = (b64: string) => ({
   inline_data: { mime_type: 'image/jpeg', data: b64 },
 });
+
+// The four, spelled once. lib/mealSlots.ts holds the client's copy; an edge
+// function cannot import from the app, so the two are kept in step by hand and
+// the check constraint in supabase/recipe_meal_slot.sql is what makes a
+// disagreement loud rather than silent.
+const MEAL_SLOTS = ['breakfast', 'lunch', 'dinner', 'snack'];
+
+/**
+ * Read the plan back, and trust none of it.
+ *
+ * A language model asked for indices into a list will occasionally answer with
+ * an index that is not in the list, a day outside the week, or a slot nobody
+ * asked for. Each of those is dropped on its own: a plan missing Thursday's
+ * lunch is still a plan, while one entry of nonsense passed through would
+ * reach the board as a meal with no recipe behind it.
+ */
+function parseMealPlan(
+  text: string,
+  poolSize: number,
+  days: number,
+  slots: string[],
+): { meals: { i: number; day: number; slot: string }[]; note: string } | null {
+  const cleaned = String(text ?? '')
+    .replace(/^\s*```(?:json)?/i, '')
+    .replace(/```\s*$/, '')
+    .trim();
+  const start = cleaned.indexOf('{');
+  const end = cleaned.lastIndexOf('}');
+  if (start === -1 || end <= start) return null;
+
+  let raw: any;
+  try {
+    raw = JSON.parse(cleaned.slice(start, end + 1));
+  } catch {
+    return null;
+  }
+  if (!Array.isArray(raw?.meals)) return null;
+
+  const seen = new Set<string>();
+  const meals: { i: number; day: number; slot: string }[] = [];
+  for (const m of raw.meals) {
+    const i = Number(m?.i);
+    const day = Number(m?.day);
+    const slot = String(m?.slot ?? '');
+    if (!Number.isInteger(i) || i < 0 || i >= poolSize) continue;
+    if (!Number.isInteger(day) || day < 0 || day >= days) continue;
+    if (!slots.includes(slot)) continue;
+    // One recipe per slot per day. Two answers for Tuesday lunch is the model
+    // contradicting itself, and the first one is as good a resolution as any.
+    const at = `${day}:${slot}`;
+    if (seen.has(at)) continue;
+    seen.add(at);
+    meals.push({ i, day, slot });
+  }
+  if (!meals.length) return null;
+
+  meals.sort((a, b) => a.day - b.day || slots.indexOf(a.slot) - slots.indexOf(b.slot));
+  return { meals, note: String(raw?.note ?? '').slice(0, 240).trim() };
+}
 
 // ── Operations ────────────────────────────────────────────────────────────
 // Every branch decides its own prompt and token budget. The request body only
@@ -687,6 +773,65 @@ async function runOp(op: string, body: Record<string, any>) {
       // truncated. The fridge scan hit this exact wall at 1000.
       const r = await gemini([{ text: `${NUTRITION_PROMPT}\n\nServings: ${servings}\n\nIngredients:\n${list}` }], 2000);
       return r.ok ? json(r) : json(r, 502);
+    }
+
+    // Pick a week out of recipes the user already has. The pool is assembled
+    // and vetted by the client (lib/planner.ts) — only free recipes, only ones
+    // in reach — so this branch never decides what is allowed on the plate.
+    //
+    // Everything that comes back is checked against what went out. A model
+    // that answers with recipe 400 out of a list of 90, or Thursday as day 11,
+    // gets that entry dropped rather than passed on to a screen that would
+    // then render undefined.
+    case 'meal-plan': {
+      const request = String(body.request ?? '').slice(0, 400).trim();
+      const days = Math.min(7, Math.max(1, Number(body.days) || 7));
+      const slots: string[] = Array.isArray(body.slots)
+        ? body.slots.map((x: unknown) => String(x)).filter(s2 => MEAL_SLOTS.includes(s2))
+        : ['dinner'];
+      const pool: any[] = Array.isArray(body.pool) ? body.pool.slice(0, 150) : [];
+
+      if (!slots.length) return json({ error: 'no-slots' }, 400);
+      if (pool.length < 2) return json({ error: 'pool-too-small' }, 400);
+      if (!GEMINI_API_KEY) return json({ error: 'no-key' }, 503);
+
+      // One line per recipe instead of JSON. The same information costs about
+      // a third as many tokens, and 150 recipes of JSON would be most of the
+      // request.
+      const lines = pool.map((r: any, i: number) => {
+        const tags = Array.isArray(r?.tags) ? r.tags.join(', ') : '';
+        const slot = MEAL_SLOTS.includes(String(r?.slot)) ? String(r.slot) : '-';
+        const mins = Number(r?.minutes) > 0 ? `${Math.round(Number(r.minutes))}min` : '';
+        const macros = [
+          Number(r?.calories) > 0 ? `${Math.round(Number(r.calories))} kcal` : '',
+          Number(r?.protein) > 0 ? `${Math.round(Number(r.protein))}g protein` : '',
+        ].filter(Boolean).join(', ');
+        const est = macros && r?.estimated ? ' (est)' : '';
+        return [i, String(r?.title ?? '').slice(0, 120), slot, tags, mins, macros + est]
+          .join(' | ');
+      });
+
+      const ask = [
+        MEAL_PLAN_PROMPT,
+        '',
+        `Days to fill: ${days} (0 = Monday)`,
+        `Slots to fill each day: ${slots.join(', ')}`,
+        '',
+        `The user's request: ${request || 'A varied week.'}`,
+        '',
+        'Recipes available (number | name | meal | tags | time | nutrition):',
+        ...lines,
+      ].join('\n');
+
+      // 8000 for the same reason as everywhere else in this file: Gemini 2.5
+      // bills its reasoning against this ceiling, and 28 entries of JSON after
+      // a long think is exactly the shape that gets truncated at 2000.
+      const r = await gemini([{ text: ask }], 8000);
+      if (!r.ok) return json(r, 502);
+
+      const parsed = parseMealPlan(r.text, pool.length, days, slots);
+      if (!parsed) return json({ error: 'unreadable-plan' }, 502);
+      return json(parsed);
     }
 
     default:

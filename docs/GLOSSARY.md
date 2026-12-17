@@ -49,7 +49,13 @@ file named, and every one of them has a real one.
 | What | Where | Notes |
 |---|---|---|
 | Weekly planner | `app/(tabs)/budget.tsx`, `lib/mealPlan.tsx`, `lib/planner.ts`, `components/WeekPlanBoard.tsx` | File is called budget for historical reasons; `FEATURES.budget` is **off** |
+| Build a week from a sentence | `lib/planner.ts` → `buildAiPlan()`, `ai-gateway` op `meal-plan` | The model picks numbers out of a list we send. It cannot invent a recipe and never sees a paid one |
+| Meal of the day | `lib/mealSlots.ts` | Breakfast, lunch, dinner, snack. `asMealSlot()` is the only way a value gets in — nothing else is trusted |
+| Set the meal on a recipe | `components/MealSlotPicker.tsx` | Optional. In the creator upload, creator edit, creator import and cookbook editors |
+| Which meal, read back | `lib/planner.ts` → `fetchMealSlots()` | Its own query on purpose: `meal_slot` is not in `RECIPE_LIST_COLUMNS`, and a failure here is an absence, not an error |
+| The plan's own caveat | the `note` the model returns | Shown under the plan. "Only three breakfasts in your cookbook, so two come round twice" |
 | Which week a thing belongs to | `lib/week.ts` | Shared, so planner and discovery agree |
+| Which day a meal sits on | `meal_plan_items.day`, `supabase/meal_plan_day_slot.sql` | It was not stored at all until 2026-12-17; the board inferred it from list position and a drag never survived a restart |
 | Shopping list | `app/(tabs)/shopping.tsx`, `lib/shopping.ts` | By category or by recipe; quantities combine across recipes |
 | Item icons | `lib/foodIcons.ts` | Per item, not per category |
 | Hand the list to a shop | `lib/instacart.ts`, `supabase/functions/instacart-list` | Built, **no API key**, gated behind `FEATURES.partnerCheckout` |

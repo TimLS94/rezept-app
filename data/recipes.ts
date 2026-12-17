@@ -1,3 +1,5 @@
+import type { MealSlot } from '../lib/mealSlots';
+
 export type Ingredient = {
   name: string;
   amount: number;
@@ -43,6 +45,10 @@ export type Recipe = {
   /** Only what the recipe cannot be made without and a kitchen does not simply
    *  have. Pans and pots are noise that teach people to skip the line. */
   equipment?: string[];
+  /** Which meal of the day this is, when somebody said so. Optional on
+   *  purpose: the creator may set it, and the planner infers one when they
+   *  have not. See lib/mealSlots.ts. */
+  mealSlot?: MealSlot;
   influencer: {
     id?: string;
     name: string;

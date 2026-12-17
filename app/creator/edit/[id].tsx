@@ -17,6 +17,8 @@ import { DIETARY_TAGS, Recipe, CUISINES } from '../../../data/recipes';
 import NutritionFields from '../../../components/NutritionFields';
 import ChipMultiSelect from '../../../components/ChipMultiSelect';
 import EquipmentList, { cleanEquipment } from '../../../components/EquipmentList';
+import MealSlotPicker from '../../../components/MealSlotPicker';
+import { asMealSlot, MealSlot } from '../../../lib/mealSlots';
 import { RECIPE_PRICE_TIERS, creatorTakeHomeCents, usd } from '../../../lib/pricing';
 import { HEADER_TOP } from '../../../lib/layout';
 
@@ -46,6 +48,7 @@ type RecipeData = {
   nutrition?: Recipe['nutrition'];
   cuisines: string[];
   equipment: string[];
+  mealSlot?: MealSlot;
 };
 
 /**
@@ -105,6 +108,7 @@ export default function EditRecipeScreen() {
       stepImages: instr.map(s => (typeof s === 'string' ? null : (s?.image ?? null))),
       stepTimers: instr.map(s => (typeof s === 'string' ? null : (s?.timer ?? null))),
       nutrition: data.nutrition ?? undefined,
+      mealSlot: asMealSlot(data.meal_slot),
       cuisines: Array.isArray(data.cuisines) ? data.cuisines
         : data.cuisine ? [data.cuisine] : [],
       equipment: Array.isArray(data.equipment) ? data.equipment : [],
@@ -133,6 +137,7 @@ export default function EditRecipeScreen() {
         is_paid: recipe.is_paid,
         nutrition: recipe.nutrition ?? null,
         cuisines: recipe.cuisines.length ? recipe.cuisines : null,
+        meal_slot: recipe.mealSlot ?? null,
         equipment: cleanEquipment(recipe.equipment).length ? cleanEquipment(recipe.equipment) : null,
         // Only meaningful on a paid recipe; clearing it on a free one keeps
         // a stale price from reappearing if it's flipped back to premium later.
@@ -145,8 +150,10 @@ export default function EditRecipeScreen() {
           return image || timer ? { text, ...(image ? { image } : {}), ...(timer ? { timer } : {}) } : text;
         }),
       },
-      // Dropped automatically if creator_pricing.sql hasn't been run yet.
-      ['price_cents'],
+      // Dropped automatically if the migration that adds them hasn't been run
+      // yet — creator_pricing.sql for one, recipe_meal_slot.sql for the other.
+      // The recipe still saves; it just saves without that field.
+      ['price_cents', 'meal_slot'],
     );
 
     setSaving(false);
@@ -396,6 +403,14 @@ export default function EditRecipeScreen() {
               );
             })}
           </View>
+        </View>
+
+        <View style={styles.card}>
+          <MealSlotPicker
+            value={recipe.mealSlot}
+            onChange={v => setRecipe({ ...recipe, mealSlot: v })}
+            hint="Tells the weekly planner where this belongs. Leave it blank and the planner works it out from the name."
+          />
         </View>
 
         {/* Premium Toggle */}

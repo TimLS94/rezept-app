@@ -26,6 +26,8 @@ import { useAuth, canUploadRecipes } from '../../lib/auth';
 import { fetchInstagramWithFallback, isValidInstagramUrl, buildExtractionContent } from '../../lib/instagram';
 import { getImportQuota, recordImport, quotaText } from '../../lib/importQuota';
 import { extractRecipeWithAI, extractRecipeFromImages, extractRecipeFromVideoAudio, ExtractedRecipe } from '../../lib/openai';
+import MealSlotPicker from '../../components/MealSlotPicker';
+import { asMealSlot } from '../../lib/mealSlots';
 import { createRecipe } from '../../lib/recipes';
 import { uploadBase64Image, pickAndUploadImage, uploadImageFromUrl } from '../../lib/storage';
 import { Ionicons } from '@expo/vector-icons';
@@ -319,6 +321,7 @@ export default function ImportRecipeScreen() {
       nutrition: recipe.nutrition,
       cuisines: recipe.cuisines ?? undefined,
       equipment: cleanEquipment(recipe.equipment),
+      mealSlot: asMealSlot(recipe.mealSlot),
     }, draftFor);
 
     if ('error' in result) {
@@ -728,6 +731,11 @@ export default function ImportRecipeScreen() {
               <EquipmentList
                 value={recipe.equipment}
                 onChange={v => setRecipe({ ...recipe, equipment: v })}
+              />
+              <MealSlotPicker
+                value={asMealSlot(recipe.mealSlot)}
+                onChange={v => setRecipe({ ...recipe, mealSlot: v ?? null })}
+                hint="Used by the weekly planner. The import fills this in when the source says."
               />
             </View>
             <View style={styles.section}>

@@ -2,8 +2,9 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState, Re
 import { Recipe } from '../data/recipes';
 import { weekKey } from './week';
 import { useAuth } from './auth';
-import { supabase } from './supabase';
+import { supabase, isMissingColumnError } from './supabase';
 import { reportError } from './errorLog';
+import { asMealSlot, MealSlot } from './mealSlots';
 
 export type PlannedMeal = {
   id: string;
@@ -13,6 +14,12 @@ export type PlannedMeal = {
    *  board derives one from the position so an old plan still reads as a
    *  week rather than a single overloaded Monday. */
   day?: number;
+  /** Which meal of the day this is. Absent on every plan made before the AI
+   *  planner existed, and on anything added by hand — the board shows a label
+   *  when there is one and nothing when there is not, so an old plan reads
+   *  exactly as it always did. Builds on runtime 1.0.0 ignore the field
+   *  entirely; it rides along in the saved jsonb and costs them nothing. */
+  slot?: MealSlot;
   /** The cook_log row this meal produced when it was ticked off, so unticking
    *  can take it back out again. */
   logId?: string;
@@ -58,19 +65,35 @@ export function MealPlanProvider({ children }: { children: ReactNode }) {
         return;
       }
       setLoaded(false);
-      const { data } = await supabase
-        .from('meal_plan_items')
-        .select('id, week_start, recipe, done, sort')
-        .eq('user_id', user.id)
-        .order('sort', { ascending: true });
+      // `day` and `meal_slot` were added by supabase/meal_plan_day_slot.sql.
+      // Asked for first and dropped on a database that does not have them yet,
+      // because naming an unknown column fails the whole select — which would
+      // mean no plan at all rather than a plan without days.
+      const read = async (withDays: boolean) =>
+        supabase
+          .from('meal_plan_items')
+          .select(
+            withDays
+              ? 'id, week_start, recipe, done, sort, day, meal_slot'
+              : 'id, week_start, recipe, done, sort',
+          )
+          .eq('user_id', user.id)
+          .order('sort', { ascending: true });
+
+      let { data, error } = await read(true);
+      if (error && isMissingColumnError(error)) ({ data } = await read(false));
       if (!active) return;
       const grouped: PlansByWeek = {};
-      (data ?? []).forEach(row => {
+      ((data ?? []) as any[]).forEach(row => {
         const key = row.week_start as string;
         (grouped[key] ??= []).push({
           id: row.id as string,
           recipe: row.recipe as Recipe,
           done: row.done as boolean,
+          // Absent on every row written before the migration. The board then
+          // falls back to spreading by position, exactly as it always has.
+          day: typeof row.day === 'number' ? row.day : undefined,
+          slot: asMealSlot(row.meal_slot),
         });
       });
       persistedRef.current = Object.fromEntries(
@@ -122,15 +145,27 @@ export function MealPlanProvider({ children }: { children: ReactNode }) {
           }
 
           if (plan.length) {
-            const ins = await supabase.from('meal_plan_items').insert(
-              plan.map((m, i) => ({
-                user_id: uid,
-                week_start: key,
-                recipe: m.recipe,
-                done: m.done ?? false,
-                sort: i,
-              }))
-            );
+            const rows = plan.map((m, i) => ({
+              user_id: uid,
+              week_start: key,
+              recipe: m.recipe,
+              done: m.done ?? false,
+              sort: i,
+              // Clamped here rather than trusted: the board writes 0–6, but a
+              // plan loaded from an older client could carry anything, and a
+              // row the database rejects takes the whole week's save with it.
+              day: typeof m.day === 'number' ? Math.min(6, Math.max(0, Math.round(m.day))) : null,
+              meal_slot: m.slot ?? null,
+            }));
+
+            let ins = await supabase.from('meal_plan_items').insert(rows);
+            if (ins.error && isMissingColumnError(ins.error)) {
+              // The migration has not been run. Save what the database does
+              // understand — a plan without days beats no plan at all.
+              ins = await supabase.from('meal_plan_items').insert(
+                rows.map(({ day, meal_slot, ...rest }) => rest),
+              );
+            }
             if (ins.error) {
               reportError('handled', ins.error, { where: 'mealPlan.insert', week: key });
               return;

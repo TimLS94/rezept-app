@@ -38,6 +38,7 @@ import { DietaryTag, Ingredient } from '../../data/recipes';
 import { createRecipe } from '../../lib/recipes';
 import { cleanEquipment } from '../../components/EquipmentList';
 import RecipeEditor, { EditableRecipe } from '../../components/RecipeEditor';
+import { asMealSlot } from '../../lib/mealSlots';
 import { HEADER_TOP } from '../../lib/layout';
 import { goBackOr } from '../../lib/nav';
 import CookingProgress, {
@@ -149,6 +150,9 @@ export default function ImportRecipeScreen() {
       // editor's field is "absent or a string", and null is neither.
       cuisines: extracted.cuisines ?? [],
       equipment: extracted.equipment ?? [],
+      // Validated, not trusted: the prompt asks for one of four words and the
+      // editor's picker only knows those four.
+      mealSlot: asMealSlot(extracted.mealSlot),
       sourceUrl: url.trim() || params.sharedUrl || '',
     });
     setStep('review');
@@ -459,6 +463,7 @@ export default function ImportRecipeScreen() {
         ingredients: recipe.ingredients as Ingredient[],
         steps: recipe.steps,
         stepTimers: recipe.steps.map((_, i) => recipe.stepTimers?.[i] ?? null),
+        mealSlot: recipe.mealSlot,
       });
       if ('error' in published) {
         Alert.alert('Could not publish', published.error);
@@ -488,6 +493,7 @@ export default function ImportRecipeScreen() {
       ingredients: recipe.ingredients as Ingredient[],
       steps: recipe.steps,
       stepTimers: recipe.stepTimers,
+      mealSlot: recipe.mealSlot,
       sourceUrl: recipe.sourceUrl?.trim() || undefined,
     });
 

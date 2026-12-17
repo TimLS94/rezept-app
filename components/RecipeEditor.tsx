@@ -5,6 +5,8 @@ import { Nutrition, estimateNutrition, ESTIMATE_NOTE } from '../lib/nutrition';
 import ChipMultiSelect from './ChipMultiSelect';
 import EquipmentList from './EquipmentList';
 import { Ingredient, DIETARY_TAGS, CUISINES } from '../data/recipes';
+import MealSlotPicker from './MealSlotPicker';
+import { MealSlot } from '../lib/mealSlots';
 
 // A single editable shape shared by the import review step and the "edit saved
 // recipe" screen. Superset of ExtractedRecipe + the source link.
@@ -28,6 +30,8 @@ export type EditableRecipe = {
   /** Only what the recipe cannot be made without and a kitchen does not simply
    *  have. Pans and pots would be noise. */
   equipment?: string[];
+  /** Which meal of the day. Optional; read by the weekly planner. */
+  mealSlot?: MealSlot;
   image?: string;
   sourceUrl?: string;
 };
@@ -250,6 +254,14 @@ export default function RecipeEditor({ value, onChange }: Props) {
             );
           })}
         </View>
+      </View>
+
+      <View style={styles.card}>
+        <MealSlotPicker
+          value={value.mealSlot}
+          onChange={(v) => set({ mealSlot: v })}
+          hint="Used by the weekly planner. Blank is fine — it works it out from the name."
+        />
       </View>
 
       {/* Source link */}

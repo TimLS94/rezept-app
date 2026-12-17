@@ -16,6 +16,8 @@ import { DIETARY_TAGS, DietaryTag, Ingredient, Recipe, CUISINES } from '../../da
 import NutritionFields from '../../components/NutritionFields';
 import ChipMultiSelect from '../../components/ChipMultiSelect';
 import EquipmentList, { cleanEquipment } from '../../components/EquipmentList';
+import MealSlotPicker from '../../components/MealSlotPicker';
+import { MealSlot } from '../../lib/mealSlots';
 import { createRecipe } from '../../lib/recipes';
 import { pickAndUploadImage } from '../../lib/storage';
 import { COLORS } from '../../lib/theme';
@@ -61,6 +63,7 @@ export default function UploadRecipeScreen() {
   const [stepTimers, setStepTimers] = useState<(number | null)[]>([null]); // seconds
   const [nutrition, setNutrition] = useState<Recipe['nutrition']>(undefined);
   const [cuisines, setCuisines] = useState<string[]>([]);
+  const [mealSlot, setMealSlot] = useState<MealSlot | undefined>(undefined);
   const [equipment, setEquipment] = useState<string[]>([]);
   const [uploadingStep, setUploadingStep] = useState<number | null>(null);
   const [saving, setSaving] = useState(false);
@@ -155,6 +158,7 @@ export default function UploadRecipeScreen() {
       nutrition,
       cuisines: cuisines.length ? cuisines : undefined,
       equipment: cleanEquipment(equipment).length ? cleanEquipment(equipment) : undefined,
+      mealSlot,
     }, draftFor);
     setSaving(false);
 
@@ -343,6 +347,15 @@ export default function UploadRecipeScreen() {
             })}
           </View>
         </View>
+
+        {/* Which meal this is. Optional, and the hint says why answering is
+            worth the two seconds: it is the one field the weekly planner reads
+            to decide what belongs at breakfast. */}
+        <MealSlotPicker
+          value={mealSlot}
+          onChange={setMealSlot}
+          hint="Tells the weekly planner where this belongs. Leave it blank and the planner works it out from the name."
+        />
 
         {/* Nutrition, cuisine and equipment — the same three the edit screen and
             the cookbook editor carry. Leaving them off here meant a creator had to

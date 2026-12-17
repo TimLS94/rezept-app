@@ -74,6 +74,7 @@ export default function NewRecipeScreen() {
       ingredients: draft.ingredients as Ingredient[],
       steps: kept.map(s => s.text.trim()),
       stepTimers: kept.map(s => s.timer),
+      mealSlot: draft.mealSlot,
     });
     setSaving(false);
 

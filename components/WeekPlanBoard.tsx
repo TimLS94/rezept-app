@@ -16,6 +16,7 @@ import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { PlannedMeal } from '../lib/mealPlan';
 import { COLORS } from '../lib/theme';
+import { slotIcon, slotLabel, slotOrder } from '../lib/mealSlots';
 
 export const WEEKDAY_NAMES = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 
@@ -60,8 +61,15 @@ export default function WeekPlanBoard({
   const [draggingId, setDraggingId] = useState<string | null>(null);
   const [hoverDay, setHoverDay] = useState<number | null>(null);
 
+  // Sorted by meal of the day, so a day reads breakfast → lunch → dinner →
+  // snack however the plan was assembled. Anything with no slot keeps its
+  // place at the end in the order it was added, which is how every plan made
+  // before slots existed behaves — unchanged.
   const byDay = (day: number) =>
-    meals.map((m, i) => ({ meal: m, day: dayOf(m, i) })).filter(x => x.day === day);
+    meals
+      .map((m, i) => ({ meal: m, day: dayOf(m, i), i }))
+      .filter(x => x.day === day)
+      .sort((a, b) => slotOrder(a.meal.slot) - slotOrder(b.meal.slot) || a.i - b.i);
 
   const measureBands = () => {
     const next: { day: number; top: number; bottom: number }[] = [];
@@ -242,6 +250,11 @@ function DraggableMeal({
       <TouchableOpacity style={styles.cardMain} activeOpacity={0.85} onPress={onOpen}>
         <Image source={{ uri: meal.recipe.image }} style={styles.thumb} />
         <View style={styles.cardText}>
+          {meal.slot ? (
+            <Text style={styles.slot}>
+              {slotIcon(meal.slot)} {slotLabel(meal.slot)?.toUpperCase()}
+            </Text>
+          ) : null}
           <Text style={[styles.title, meal.done && styles.titleDone]} numberOfLines={2}>
             {meal.recipe.title}
           </Text>
@@ -326,6 +339,13 @@ const styles = StyleSheet.create({
   cardMain: { flexDirection: 'row', alignItems: 'center', padding: 10, gap: 10 },
   thumb: { width: 56, height: 56, borderRadius: 10 },
   cardText: { flex: 1 },
+  slot: {
+    fontSize: 10,
+    fontWeight: '700',
+    letterSpacing: 0.6,
+    color: '#8A94A6',
+    marginBottom: 2,
+  },
   title: { fontSize: 14, fontWeight: '600', color: '#1A1A1A' },
   titleDone: { textDecorationLine: 'line-through', color: '#9A9A9A' },
   meta: { fontSize: 11, color: '#999', marginTop: 3 },

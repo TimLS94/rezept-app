@@ -1,5 +1,6 @@
 import { supabase, getCurrentUser } from './supabase';
 import { RECIPES, Recipe, Ingredient, DietaryTag } from '../data/recipes';
+import { asMealSlot, MealSlot } from './mealSlots';
 
 // Empty, not a stock photograph. This handed back a picture of one particular
 // smiling stranger for every creator who had not uploaded one, and it was then
@@ -47,6 +48,11 @@ export function mapDbRecipe(row: any): Recipe {
     cuisines: Array.isArray(row.cuisines) ? row.cuisines
       : row.cuisine ? [row.cuisine] : [],
     equipment: Array.isArray(row.equipment) ? row.equipment : [],
+    // Only the paths that read a whole row carry this — get_recipe_full,
+    // get_recipe_for_edit, cookable_recipes. RECIPE_LIST_COLUMNS deliberately
+    // does not name meal_slot (see supabase/recipe_meal_slot.sql), so a
+    // listing leaves it undefined and the planner asks for it separately.
+    mealSlot: asMealSlot(row.meal_slot),
     isPaid: row.is_paid ?? false,
     // Defaults to true so a row from before the column existed, or one read
     // through a path that does not select it, is treated as published.
@@ -328,6 +334,10 @@ export type NewRecipeInput = {
   nutrition?: Recipe['nutrition'];
   cuisines?: string[];
   equipment?: string[];
+  /** Which meal of the day, when the author says. Optional: the planner infers
+   *  one otherwise, and demanding it would have meant nobody could publish
+   *  until they had an opinion about it. */
+  mealSlot?: MealSlot;
   isPaid?: boolean;
 };
 
@@ -376,6 +386,7 @@ export async function createRecipe(
       nutrition: input.nutrition,
       cuisines: input.cuisines,
       equipment: input.equipment,
+      meal_slot: input.mealSlot,
       // isPaid is deliberately not passed. A draft arrives free and the
       // creator decides what it costs — sending it would be ignored anyway,
       // which is worse than not sending it, because it would read here as
@@ -420,6 +431,7 @@ export async function createRecipe(
       nutrition: input.nutrition ?? undefined,
       cuisines: input.cuisines?.length ? input.cuisines : undefined,
       equipment: input.equipment?.length ? input.equipment : undefined,
+      meal_slot: input.mealSlot ?? undefined,
       is_paid: input.isPaid ?? false,
       influencer_id: user.id,
       influencer_name: profile?.full_name || 'Creator',

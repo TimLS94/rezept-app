@@ -53,7 +53,7 @@ export async function getCurrentUser(): Promise<User | null> {
 // takes the whole save down, including the fields that were working fine
 // before. A new feature going quiet is acceptable; breaking recipe editing is
 // not.
-function isMissingColumnError(error: { code?: string; message?: string } | null): boolean {
+export function isMissingColumnError(error: { code?: string; message?: string } | null): boolean {
   if (!error) return false;
   return error.code === 'PGRST204'
     || error.code === '42703'

@@ -53,6 +53,7 @@ export default function CookbookRecipeScreen() {
       steps: recipe.steps,
       stepTimers: recipe.stepTimers,
       image: recipe.image,
+      mealSlot: recipe.mealSlot,
       sourceUrl: recipe.sourceUrl ?? '',
     });
   };
@@ -79,6 +80,7 @@ export default function CookbookRecipeScreen() {
       steps: draft.steps,
       stepTimers: draft.stepTimers,
       image: draft.image,
+      mealSlot: draft.mealSlot,
       sourceUrl,
     });
     setSaving(false);

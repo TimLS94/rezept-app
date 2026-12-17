@@ -8,7 +8,9 @@ import { useMealPlan, PlannedMeal } from '../../lib/mealPlan';
 import { logCook, removeCookLog } from '../../lib/cookStats';
 import { fetchMyRecipes, myRecipeToRecipe, MyRecipe } from '../../lib/myRecipes';
 import { fetchCookbookCreatorRecipes, CookbookCreatorRecipe } from '../../lib/recipes';
-import { buildRecipePool, shuffled, withIngredients } from '../../lib/planner';
+import { buildRecipePool, shuffled, withIngredients, buildAiPlan } from '../../lib/planner';
+import { MEAL_SLOTS, MealSlot, slotOrder } from '../../lib/mealSlots';
+import { QUOTA_MESSAGE } from '../../lib/aiGateway';
 import { startOfWeek, addDays, weekKey, fmtDay } from '../../lib/week';
 import WeekPlanBoard from '../../components/WeekPlanBoard';
 import { Modal } from 'react-native';
@@ -20,14 +22,41 @@ import { HEADER_TOP } from '../../lib/layout';
 // again on Wednesday is not a plan.
 const WEEKDAY_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
+// Five ways in, because an empty prompt box is where this kind of feature
+// dies: people do not know what they are allowed to ask for, so they ask for
+// nothing. A chip writes its words into the field rather than setting a hidden
+// flag — what gets sent is then exactly what is on screen, and it can be
+// edited or combined before it goes.
+const PLAN_SHORTCUTS: { label: string; text: string }[] = [
+  { label: '💪 High protein', text: 'high protein at every meal' },
+  { label: '⚡ Quick on weekdays', text: 'nothing over 30 minutes Monday to Friday' },
+  { label: '🥕 Vegetarian', text: 'vegetarian all week' },
+  { label: '🔁 No repeats', text: 'a different recipe for every meal' },
+  { label: '👌 Keep it easy', text: 'only easy recipes, nothing fussy' },
+];
+
 const buildPlan = (pool: Recipe[]): PlannedMeal[] =>
-  pool.slice(0, 7).map((recipe, i) => ({ id: `m${i}-${Date.now()}`, recipe }));
+  // One a day, and the day is written down. It used to be left to the board to
+  // infer from position, which read the same on screen and did not survive a
+  // restart — nothing persisted the day at all until
+  // supabase/meal_plan_day_slot.sql.
+  pool.slice(0, 7).map((recipe, i) => ({ id: `m${i}-${Date.now()}`, recipe, day: i }));
 
 export default function BudgetScreen() {
   const { plansByWeek, setWeekPlan, updateWeekPlan } = useMealPlan();
   const [weeklyBudget] = useState(150);
   const [weekStart, setWeekStart] = useState<Date>(() => startOfWeek(new Date()));
   const [generating, setGenerating] = useState(false);
+  // What the user asked for, and which meals of the day to fill. Dinner alone
+  // is the default because that is what the planner has always been; the other
+  // three are one tap away and the model says so when the cookbook cannot
+  // stretch to them.
+  const [planRequest, setPlanRequest] = useState('');
+  const [planSlots, setPlanSlots] = useState<MealSlot[]>(['dinner']);
+  // The model's own sentence about what it had to compromise on. Shown under
+  // the plan, cleared when the next one is built — it is about this plan, not
+  // a standing message.
+  const [planNote, setPlanNote] = useState('');
   const [adding, setAdding] = useState(false);
   const [showCookbookPicker, setShowCookbookPicker] = useState(false);
   const [pendingDay, setPendingDay] = useState<number | null>(null);
@@ -123,8 +152,96 @@ export default function BudgetScreen() {
     setPool(null);
   }, [myRecipes, creatorRecipes]);
 
+  const toggleSlot = (slot: MealSlot) =>
+    setPlanSlots(prev => {
+      const next = prev.includes(slot) ? prev.filter(s => s !== slot) : [...prev, slot];
+      // Never none. A plan with no meals in it is not a state worth being able
+      // to reach, and the button would have nothing to do.
+      return next.length ? next.sort((a, b) => slotOrder(a) - slotOrder(b)) : prev;
+    });
+
+  const addShortcut = (text: string) =>
+    setPlanRequest(prev => (prev.trim() ? `${prev.trim()}, ${text}` : text));
+
+  /**
+   * Build the week from what the user asked for.
+   *
+   * Replaces the whole week, so an existing plan is confirmed first. People
+   * put real work into a week by hand — dragging Thursday to Saturday, picking
+   * one dish because somebody is coming over — and a button that quietly threw
+   * that away would be used exactly once.
+   */
+  const buildWeekWithAi = async () => {
+    const run = async () => {
+      setGenerating(true);
+      setPlanNote('');
+      try {
+        const options = await loadPool();
+        if (options.length < 2) {
+          Alert.alert(
+            'Nothing to plan with yet',
+            'Add recipes to your cookbook first — import from photos, write your own, or save creator recipes.',
+          );
+          return;
+        }
+
+        const res = await buildAiPlan(options, planRequest, planSlots);
+        if (!res.ok) {
+          if (res.error === 'quota') {
+            Alert.alert("That's today's AI", QUOTA_MESSAGE, [
+              { text: 'OK', style: 'cancel' },
+              { text: 'Shuffle instead', onPress: regeneratePlan },
+            ]);
+            return;
+          }
+          if (res.error === 'too-few') {
+            Alert.alert(
+              'Not enough to choose from',
+              'A plan needs more than one recipe to pick between. Save a few more and try again.',
+            );
+            return;
+          }
+          // Everything else is the model or the network, and the honest offer
+          // is the thing that does not need either.
+          Alert.alert(
+            "Couldn't build that week",
+            res.error === 'unreadable'
+              ? 'The answer came back unusable. Trying again usually works.'
+              : 'The planner could not be reached just now.',
+            [
+              { text: 'Cancel', style: 'cancel' },
+              { text: 'Shuffle instead', onPress: regeneratePlan },
+            ],
+          );
+          return;
+        }
+
+        setWeekPlan(key, res.meals);
+        setPlanNote(res.note);
+      } finally {
+        setGenerating(false);
+      }
+    };
+
+    if (mealPlan.length > 0) {
+      Alert.alert(
+        'Replace this week?',
+        `This builds a new week and removes the ${mealPlan.length} ${mealPlan.length === 1 ? 'meal' : 'meals'} already planned.`,
+        [
+          { text: 'Keep it', style: 'cancel' },
+          { text: 'Replace', style: 'destructive', onPress: run },
+        ],
+      );
+      return;
+    }
+    run();
+  };
+
   const regeneratePlan = async () => {
     setGenerating(true);
+    // A shuffled week is nobody's considered answer, so the note from the last
+    // considered one must not stay under it.
+    setPlanNote('');
     try {
       const options = await loadPool();
       if (options.length === 0) {
@@ -341,6 +458,77 @@ export default function BudgetScreen() {
 
 
 
+
+        {/* Ask for the week you want.
+            This sits above the board rather than inside it because it is the
+            thing that fills the board — and because the board's own "Add a
+            meal" is the other way in, one dish at a time. The two do not
+            compete: this one replaces a week, that one adds to it. */}
+        <View style={styles.planCard}>
+          <Text style={styles.planTitle}>Build my week</Text>
+          <Text style={styles.planSub}>
+            Say what you want and the planner picks from your cookbook.
+          </Text>
+
+          <Text style={styles.planLabel}>Fill each day</Text>
+          <View style={styles.chipWrap}>
+            {MEAL_SLOTS.map(slot => {
+              const active = planSlots.includes(slot.id);
+              return (
+                <TouchableOpacity
+                  key={slot.id}
+                  style={[styles.slotChip, active && styles.slotChipActive]}
+                  onPress={() => toggleSlot(slot.id)}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: active }}
+                >
+                  <Text style={[styles.slotChipText, active && styles.slotChipTextActive]}>
+                    {slot.icon} {slot.label}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+
+          <TextInput
+            style={styles.planInput}
+            value={planRequest}
+            onChangeText={setPlanRequest}
+            placeholder="e.g. high protein, nothing over 30 minutes, no fish"
+            placeholderTextColor="#A8B0C0"
+            multiline
+            maxLength={400}
+          />
+
+          <View style={styles.chipWrap}>
+            {PLAN_SHORTCUTS.map(s => (
+              <TouchableOpacity
+                key={s.label}
+                style={styles.shortcut}
+                onPress={() => addShortcut(s.text)}
+              >
+                <Text style={styles.shortcutText}>{s.label}</Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+
+          <TouchableOpacity
+            style={[styles.planButton, generating && styles.planButtonDisabled]}
+            onPress={buildWeekWithAi}
+            disabled={generating}
+          >
+            {generating ? (
+              <ActivityIndicator color="#FFF" />
+            ) : (
+              <Text style={styles.planButtonText}>✨ Build my week</Text>
+            )}
+          </TouchableOpacity>
+
+          {/* The model's own caveat. Worth the space: this is where "only
+              three breakfasts in your cookbook, so two come round twice" gets
+              said, instead of the user finding it on Wednesday. */}
+          {planNote ? <Text style={styles.planNote}>{planNote}</Text> : null}
+        </View>
 
         {/* Meal Plan */}
         <View style={styles.section}>
@@ -712,6 +900,75 @@ const styles = StyleSheet.create({
     color: '#F2701E',
     marginTop: 2,
     fontWeight: '600',
+  },
+  // ── Build my week ──
+  planCard: {
+    marginHorizontal: 20,
+    marginBottom: 20,
+    padding: 16,
+    backgroundColor: '#FFF',
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: '#E8ECF3',
+  },
+  planTitle: { fontSize: 17, fontWeight: '700', color: '#0D2B63' },
+  planSub: { fontSize: 13, color: '#6B7384', marginTop: 4, lineHeight: 18 },
+  planLabel: {
+    fontSize: 11,
+    fontWeight: '700',
+    letterSpacing: 0.6,
+    color: '#8A94A6',
+    marginTop: 16,
+    marginBottom: 8,
+  },
+  chipWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  slotChip: {
+    paddingHorizontal: 13,
+    paddingVertical: 8,
+    borderRadius: 18,
+    backgroundColor: '#F2F4F8',
+    borderWidth: 1,
+    borderColor: '#E2E6EE',
+  },
+  slotChipActive: { backgroundColor: '#0D2B63', borderColor: '#0D2B63' },
+  slotChipText: { fontSize: 13, fontWeight: '600', color: '#44506B' },
+  slotChipTextActive: { color: '#FFF' },
+  planInput: {
+    marginTop: 14,
+    marginBottom: 10,
+    minHeight: 68,
+    padding: 12,
+    borderRadius: 12,
+    backgroundColor: '#F7F9FC',
+    borderWidth: 1,
+    borderColor: '#E2E6EE',
+    fontSize: 14,
+    color: '#1A1A1A',
+    textAlignVertical: 'top',
+  },
+  shortcut: {
+    paddingHorizontal: 11,
+    paddingVertical: 7,
+    borderRadius: 16,
+    backgroundColor: '#EEF3FF',
+  },
+  shortcutText: { fontSize: 12, fontWeight: '600', color: '#2B4B8F' },
+  planButton: {
+    marginTop: 14,
+    height: 48,
+    borderRadius: 12,
+    backgroundColor: '#0D2B63',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  planButtonDisabled: { opacity: 0.6 },
+  planButtonText: { color: '#FFF', fontSize: 15, fontWeight: '700' },
+  planNote: {
+    marginTop: 12,
+    fontSize: 12.5,
+    color: '#6B7384',
+    lineHeight: 18,
+    fontStyle: 'italic',
   },
   section: {
     padding: 20,

@@ -162,6 +162,56 @@ phone with the app installed.
 
 ---
 
+## Weekly planner — "Build my week"
+
+The planner used to be filled one dish at a time. It now takes a sentence —
+"high protein, nothing over 30 minutes, no fish" — plus which meals of the day
+to fill, and builds the week out of recipes the user already has.
+
+**The model picks; it never invents.** `lib/planner.ts` assembles a numbered
+list (the user's own cookbook first, then free creator recipes, capped at 150)
+and the model answers with numbers. It cannot write a recipe, cannot reach past
+the list, and cannot put something paid on Tuesday — nothing paid is ever
+offered. Every index, day and slot that comes back is checked against what went
+out, and a bad entry is dropped rather than rendered.
+
+| Piece | Where | Notes |
+|---|---|---|
+| The card | `app/(tabs)/budget.tsx` | Slot chips, five shortcut chips, free text, one button. A shortcut writes its words into the field — what is sent is what is on screen |
+| The call | `lib/planner.ts` → `buildAiPlan()` | Builds the pool, calls the gateway, maps indices back to recipes. Ingredients fetched once per distinct recipe, not once per meal |
+| The op | `supabase/functions/ai-gateway` → `meal-plan` | One Gemini text call. No entry in `ai_daily_limit()`, so the default of 20 a day applies. ~2,200 prompt tokens for the 88-recipe catalogue |
+| The four slots | `lib/mealSlots.ts` | Breakfast, lunch, dinner, snack. The client's copy; the edge function keeps its own and the check constraint makes a disagreement loud |
+| Creator sets the meal | `components/MealSlotPicker.tsx` | Optional, in all four editors. Set → it is obeyed. Blank → the model infers from the name |
+| Imports fill it in | `RECIPE_EXTRACTION_PROMPT` | Every import now returns `mealSlot`, validated client-side against the four |
+| Days survive a restart | `supabase/meal_plan_day_slot.sql` | See below — they did not before |
+
+**Three things about the data, measured on 2026-12-17 and not guesses.**
+
+- **The catalogue is not a three-meals-a-day catalogue.** 88 free active
+  recipes, skewed hard to dinner and dessert. Ticking all four slots is 28
+  meals from that pool, so recipes repeat. The model is asked to say so in a
+  `note`, which the card shows under the plan — the compromise is stated, not
+  discovered on Wednesday.
+- **Every protein figure is a guess.** 77 of the 88 carry nutrition and all 77
+  are `estimated: true`. The prompt is told, so "high protein" prefers the
+  creator-set `high-protein` tag (29 recipes) first and the estimates second.
+- **Some tags are wrong.** Six recipes are tagged `vegetarian` while naming
+  shellfish or fish — "Lemon Garlic Lobster Tail" among them. The prompt is
+  told to believe the name over the tag and to mention it. Fixing the tags
+  themselves is a separate job nobody has done.
+
+**The planner forgot which day it was.** `meal_plan_items` stored `recipe`,
+`done` and `sort` and nothing else, so dragging Thursday's dinner to Saturday
+never survived a restart — the board re-derived the day from list position
+(`index % 7`) and it looked identical. Found while building this, because three
+meals a day makes it catastrophic rather than invisible: Monday's breakfast,
+lunch and dinner reappear on Monday, Tuesday and Wednesday.
+`supabase/meal_plan_day_slot.sql` adds `day` and `meal_slot`; `lib/mealPlan.tsx`
+reads and writes both tolerantly, so a bundle that is out ahead of the
+migration still saves its plan, just without days.
+
+---
+
 ## Database: what is actually live
 
 `supabase/` holds 73 SQL files and **the filename tells you nothing about
@@ -181,6 +231,8 @@ checked in December. Verify before relying on any of them.
 | Creator-safe deletion | `delete_account_creator_safe.sql` | ✅ run 2026-12-14. `select pg_get_function_result('public.delete_account'::regproc)` → **jsonb** |
 | Recipe takedown without deletion | `recipe_active.sql` | `is_active` column on recipes |
 | Paid content gate | `get_recipe_full.sql` | Server-side; the client gate alone is not the gate |
+| Which meal a recipe is | `recipe_meal_slot.sql` | ⚠️ **NOT RUN YET.** `meal_slot` on `recipes` and `my_recipes`, plus the column grant and an updated `admin_draft_for_creator`. Deliberately NOT in `RECIPE_LIST_COLUMNS`: `lib/planner.ts` asks for it separately, so the app is unharmed until this runs |
+| The planner remembers the day | `meal_plan_day_slot.sql` | ⚠️ **NOT RUN YET.** `day` and `meal_slot` on `meal_plan_items`. Without it the day a meal sits on is lost on every restart — a bug that predates the AI planner |
 | One handle, one creator | `unique_creator_handle.sql` | ✅ run 2026-12-16. Excludes `''` as well as null, because runtime 1.0.0 clients store a blank handle as the empty string forever. `select indexdef from pg_indexes where indexname = 'profiles_username_unique'` |
 
 **A thing to know before adding a column to `recipes`:** `select` was revoked

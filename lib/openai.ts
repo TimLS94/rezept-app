@@ -34,6 +34,11 @@ export type ExtractedRecipe = {
   /** Only what the recipe cannot be made without and a kitchen does not
    *  simply have. Pans and pots would be noise. */
   equipment?: string[];
+  /** Which meal of the day, when the source makes it clear. Null when it does
+   *  not: a dish that works at lunch and at dinner should not be pinned to one
+   *  of them by a guess, and the weekly planner infers an uncategorised recipe
+   *  from its name anyway. */
+  mealSlot?: string | null;
   /** Not produced by the extraction — the recipe prompt returns calories
    *  only. It exists so the review step can hold macros the person enters
    *  or estimates before publishing, instead of making them republish. */

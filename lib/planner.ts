@@ -10,6 +10,10 @@
 // — the planner must never put something behind a paywall on Tuesday.
 import { Recipe, DietaryTag } from '../data/recipes';
 import { fetchDbRecipes, fetchDbRecipeById } from './recipes';
+import type { PlannedMeal } from './mealPlan';
+import { supabase } from './supabase';
+import { callGateway, isQuotaError } from './aiGateway';
+import { asMealSlot, MealSlot, slotOrder } from './mealSlots';
 
 export function filterByDietary(list: Recipe[], tags: DietaryTag[]): Recipe[] {
   if (tags.length === 0) return list;
@@ -62,4 +66,145 @@ export async function withIngredients(recipes: Recipe[]): Promise<Recipe[]> {
       return full && !full.locked && full.ingredients.length > 0 ? full : r;
     })
   );
+}
+
+// ── The AI plan ────────────────────────────────────────────────────────────
+//
+// "Generate" used to mean shuffle: seven recipes off the top of a shuffled
+// pool, one a day, no opinion about any of it. This asks the user what they
+// want their week to look like and then builds that.
+//
+// The model's job is narrow on purpose. It receives a numbered list of
+// recipes — assembled here, from this user's own reach — and answers with
+// numbers. It cannot write a recipe, cannot reach past the list, and cannot
+// put something paid on Tuesday, because nothing paid was ever offered to it.
+// A wrong answer is therefore a worse plan, never a broken screen.
+
+/** How many recipes are offered to the model. */
+const POOL_LIMIT = 150;
+
+/**
+ * What the creators said their recipes are, for the ids given.
+ *
+ * Its own query, and that is the point. `recipes` has no table-wide select any
+ * more, only column grants, and a query naming an ungranted column fails
+ * ENTIRELY — it takes every other column down with it. Putting meal_slot into
+ * RECIPE_LIST_COLUMNS would mean that the day before the migration runs, every
+ * recipe list in the app is empty. (`drafted_by` is asked for separately for
+ * exactly this reason.)
+ *
+ * So: a failure here is not an error, it is an absence. The plan is then built
+ * from what the model can tell from a recipe's name, which is what it does for
+ * every uncategorised recipe anyway.
+ */
+export async function fetchMealSlots(ids: string[]): Promise<Record<string, MealSlot>> {
+  if (ids.length === 0) return {};
+  const { data, error } = await supabase
+    .from('recipes')
+    .select('id, meal_slot')
+    .in('id', ids.slice(0, 400));
+  if (error || !Array.isArray(data)) return {};
+
+  const out: Record<string, MealSlot> = {};
+  for (const row of data as any[]) {
+    const slot = asMealSlot(row?.meal_slot);
+    if (slot && row?.id) out[String(row.id)] = slot;
+  }
+  return out;
+}
+
+export type AiPlanResult =
+  | { ok: true; meals: PlannedMeal[]; note: string }
+  | { ok: false; error: 'quota' | 'too-few' | 'unreadable' | 'failed'; detail?: string };
+
+/**
+ * Build a week from a request in the user's own words.
+ *
+ * `pool` is whatever buildRecipePool returned — the caller already has it and
+ * re-fetching would mean another round trip for a list it is holding.
+ */
+export async function buildAiPlan(
+  pool: Recipe[],
+  request: string,
+  slots: MealSlot[],
+  days = 7,
+): Promise<AiPlanResult> {
+  if (slots.length === 0) return { ok: false, error: 'too-few' };
+  // Two recipes is the floor the gateway enforces; below it there is no
+  // choosing to be done and a shuffle would serve better.
+  if (pool.length < 2) return { ok: false, error: 'too-few' };
+
+  // The user's own cookbook first and in full, then creator recipes to fill up.
+  // Asked for a plan "from my cookbook", a user means theirs — and if the cut
+  // had to fall somewhere, it falls on the catalogue.
+  const mine = pool.filter(r => r.source === 'mine');
+  const theirs = shuffled(pool.filter(r => r.source !== 'mine'));
+  const offered = [...mine, ...theirs].slice(0, POOL_LIMIT);
+
+  // Only the creator recipes need asking; a recipe of the user's own came out
+  // of my_recipes with every column on it.
+  const needSlot = offered.filter(r => r.source !== 'mine' && !r.mealSlot).map(r => r.id);
+  const slotById = await fetchMealSlots(needSlot);
+
+  const payload = offered.map(r => ({
+    title: r.title,
+    slot: r.mealSlot ?? slotById[r.id] ?? null,
+    tags: r.dietary ?? [],
+    minutes: (r.prepTime ?? 0) + (r.cookTime ?? 0),
+    calories: r.nutrition?.calories ?? r.calories ?? 0,
+    protein: r.nutrition?.protein ?? 0,
+    // Load-bearing, and the one thing about this feature that could mislead:
+    // every protein figure in the catalogue is a model's guess. The prompt is
+    // told, so the plan does not claim more than it knows.
+    estimated: r.nutrition?.estimated ?? true,
+  }));
+
+  const res = await callGateway<{ meals: { i: number; day: number; slot: string }[]; note?: string }>(
+    'meal-plan',
+    { request: request.trim(), slots, days, pool: payload },
+  );
+
+  if (!res.ok) {
+    if (isQuotaError(res.error)) return { ok: false, error: 'quota' };
+    if (res.error === 'unreadable-plan') return { ok: false, error: 'unreadable' };
+    if (res.error === 'pool-too-small') return { ok: false, error: 'too-few' };
+    return { ok: false, error: 'failed', detail: res.error };
+  }
+
+  const picks = Array.isArray(res.data?.meals) ? res.data.meals : [];
+  if (picks.length === 0) return { ok: false, error: 'unreadable' };
+
+  // Ingredients are fetched once per distinct recipe, not once per meal. A
+  // week of three meals a day is 21 entries over maybe 15 recipes, and the
+  // naive version would have asked the server for the same ingredient list
+  // four times — and a shopping list is most of what a plan is for.
+  const chosen = new Map<string, Recipe>();
+  for (const p of picks) {
+    const r = offered[p.i];
+    if (r && !chosen.has(r.id)) chosen.set(r.id, r);
+  }
+  const filled = await withIngredients(Array.from(chosen.values()));
+  const byId = new Map(filled.map(r => [r.id, r]));
+
+  const stamp = Date.now();
+  const meals: PlannedMeal[] = [];
+  picks.forEach((p, n) => {
+    const base = offered[p.i];
+    if (!base) return;
+    const slot = asMealSlot(p.slot);
+    meals.push({
+      id: `ai${n}-${stamp}`,
+      recipe: byId.get(base.id) ?? base,
+      day: p.day,
+      slot,
+    });
+  });
+
+  // The board reads the array in order within a day; sorting here is what
+  // makes breakfast appear above dinner rather than wherever the model
+  // happened to list it.
+  meals.sort((a, b) => (a.day ?? 0) - (b.day ?? 0) || slotOrder(a.slot) - slotOrder(b.slot));
+
+  if (meals.length === 0) return { ok: false, error: 'unreadable' };
+  return { ok: true, meals, note: String(res.data?.note ?? '').trim() };
 }

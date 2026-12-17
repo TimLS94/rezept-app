@@ -18,7 +18,8 @@ export type GatewayOp =
   | 'instagram-post'
   | 'transcribe-video'
   | 'recipe-from-video'
-  | 'estimate-nutrition';
+  | 'estimate-nutrition'
+  | 'meal-plan';
 
 /** The gateway's answer for a Gemini call: the raw text plus why it stopped. */
 export type GeminiReply = { text: string; finishReason: string | null };
@@ -48,6 +49,10 @@ const TIMEOUT_MS: Partial<Record<GatewayOp, number>> = {
   // after a fridge photo the user has already waited on — the default would
   // give up on a model that was still writing.
   'fridge-recipes': 60_000,
+  // A hundred and fifty recipes to read, a request to honour and up to 28
+  // slots to fill. It is one text call, but not a short one, and the default
+  // would give up on a model still working through the week.
+  'meal-plan': 75_000,
 };
 const DEFAULT_TIMEOUT_MS = 45_000;
 
