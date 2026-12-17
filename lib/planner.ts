@@ -115,7 +115,30 @@ export async function fetchMealSlots(ids: string[]): Promise<Record<string, Meal
 
 export type AiPlanResult =
   | { ok: true; meals: PlannedMeal[]; note: string }
-  | { ok: false; error: 'quota' | 'too-few' | 'unreadable' | 'failed'; detail?: string };
+  | {
+      ok: false;
+      error: 'quota' | 'too-few' | 'cookbook-too-small' | 'unreadable' | 'failed';
+      /** How many recipes the cookbook actually had, for the message. */
+      count?: number;
+      detail?: string;
+    };
+
+export type AiPlanOptions = {
+  days?: number;
+  /**
+   * Which of the pool's recipes are in the user's own cookbook — their own
+   * writing, their imports, and creator recipes they saved.
+   *
+   * It has to be passed in because it cannot be recovered: buildRecipePool
+   * merges the cookbook with the free catalogue and deduplicates by id, and
+   * after that a saved creator recipe is indistinguishable from one that
+   * merely exists. `source === 'mine'` only catches the user's own writing,
+   * not what they saved.
+   */
+  cookbookIds?: Set<string>;
+  /** Ignore the catalogue entirely and plan from the cookbook alone. */
+  cookbookOnly?: boolean;
+};
 
 /**
  * Build a week from a request in the user's own words.
@@ -127,19 +150,29 @@ export async function buildAiPlan(
   pool: Recipe[],
   request: string,
   slots: MealSlot[],
-  days = 7,
+  { days = 7, cookbookIds, cookbookOnly = false }: AiPlanOptions = {},
 ): Promise<AiPlanResult> {
   if (slots.length === 0) return { ok: false, error: 'too-few' };
   // Two recipes is the floor the gateway enforces; below it there is no
   // choosing to be done and a shuffle would serve better.
   if (pool.length < 2) return { ok: false, error: 'too-few' };
 
-  // The user's own cookbook first and in full, then creator recipes to fill up.
-  // Asked for a plan "from my cookbook", a user means theirs — and if the cut
-  // had to fall somewhere, it falls on the catalogue.
-  const mine = pool.filter(r => r.source === 'mine');
-  const theirs = shuffled(pool.filter(r => r.source !== 'mine'));
+  const isMine = (r: Recipe) => r.source === 'mine' || cookbookIds?.has(r.id) === true;
+
+  // Cookbook first and in full, then the catalogue. Two different jobs: with
+  // the switch on it decides what may be chosen at all, with it off it only
+  // decides what the model sees first — and under the 150 cap that ordering
+  // changes nothing by itself, which is why the prompt is told outright which
+  // recipes are the user's.
+  const mine = pool.filter(isMine);
+  const theirs = cookbookOnly ? [] : shuffled(pool.filter(r => !isMine(r)));
+
+  if (cookbookOnly && mine.length < 2) {
+    return { ok: false, error: 'cookbook-too-small', count: mine.length };
+  }
+
   const offered = [...mine, ...theirs].slice(0, POOL_LIMIT);
+  const mineIds = new Set(mine.map(r => r.id));
 
   // Only the creator recipes need asking; a recipe of the user's own came out
   // of my_recipes with every column on it.
@@ -148,6 +181,10 @@ export async function buildAiPlan(
 
   const payload = offered.map(r => ({
     title: r.title,
+    // Marked per recipe rather than implied by position: the model is asked to
+    // prefer the user's own, and a list order it was never told about is not
+    // something it can act on.
+    mine: mineIds.has(r.id),
     slot: r.mealSlot ?? slotById[r.id] ?? null,
     tags: r.dietary ?? [],
     minutes: (r.prepTime ?? 0) + (r.cookTime ?? 0),
@@ -161,7 +198,7 @@ export async function buildAiPlan(
 
   const res = await callGateway<{ meals: { i: number; day: number; slot: string }[]; note?: string }>(
     'meal-plan',
-    { request: request.trim(), slots, days, pool: payload },
+    { request: request.trim(), slots, days, cookbookOnly, pool: payload },
   );
 
   if (!res.ok) {

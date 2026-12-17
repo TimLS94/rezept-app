@@ -169,15 +169,29 @@ The planner used to be filled one dish at a time. It now takes a sentence —
 to fill, and builds the week out of recipes the user already has.
 
 **The model picks; it never invents.** `lib/planner.ts` assembles a numbered
-list (the user's own cookbook first, then free creator recipes, capped at 150)
-and the model answers with numbers. It cannot write a recipe, cannot reach past
-the list, and cannot put something paid on Tuesday — nothing paid is ever
+list and the model answers with numbers. It cannot write a recipe, cannot reach
+past the list, and cannot put something paid on Tuesday — nothing paid is ever
 offered. Every index, day and slot that comes back is checked against what went
 out, and a bad entry is dropped rather than rendered.
 
+**Where the recipes come from is a switch, not a rule.** `buildRecipePool()`
+has always been the cookbook *plus every free creator recipe* — around 88 of
+them — and at that size the 150 cap never bites, so ordering the cookbook first
+gives it no actual preference. So the card carries **"Only my cookbook"**:
+
+| Switch | Pool | What the model is told |
+|---|---|---|
+| off (default) | cookbook + free catalogue | each line is marked `yours` or not; prefer theirs, reach for the catalogue only where the cookbook would have to repeat itself, and say so in the note |
+| on | cookbook alone | the catalogue is simply not sent. Under two recipes it refuses and offers to turn the switch off |
+
+Which recipes are "the cookbook" has to be passed in as a set of ids:
+`buildRecipePool` merges and deduplicates, and afterwards a saved creator recipe
+is indistinguishable from one that merely exists. `source === 'mine'` catches
+only the user's own writing, not what they saved.
+
 | Piece | Where | Notes |
 |---|---|---|
-| The card | `app/(tabs)/budget.tsx` | Slot chips, five shortcut chips, free text, one button. A shortcut writes its words into the field — what is sent is what is on screen |
+| The card | `app/(tabs)/budget.tsx` | Slot chips, the cookbook switch, five shortcut chips, free text, one button. A shortcut writes its words into the field — what is sent is what is on screen |
 | The call | `lib/planner.ts` → `buildAiPlan()` | Builds the pool, calls the gateway, maps indices back to recipes. Ingredients fetched once per distinct recipe, not once per meal |
 | The op | `supabase/functions/ai-gateway` → `meal-plan` | One Gemini text call. No entry in `ai_daily_limit()`, so the default of 20 a day applies. ~2,200 prompt tokens for the 88-recipe catalogue |
 | The four slots | `lib/mealSlots.ts` | Breakfast, lunch, dinner, snack. The client's copy; the edge function keeps its own and the check constraint makes a disagreement loud |
@@ -191,7 +205,9 @@ out, and a bad entry is dropped rather than rendered.
   recipes, skewed hard to dinner and dessert. Ticking all four slots is 28
   meals from that pool, so recipes repeat. The model is asked to say so in a
   `note`, which the card shows under the plan — the compromise is stated, not
-  discovered on Wednesday.
+  discovered on Wednesday. The note must never quote a recipe number: those are
+  prompt indices and meant nothing to the reader, which is exactly what the
+  first live note did.
 - **Every protein figure is a guess.** 77 of the 88 carry nutrition and all 77
   are `estimated: true`. The prompt is told, so "high protein" prefers the
   creator-set `high-protein` tag (29 recipes) first and the estimates second.

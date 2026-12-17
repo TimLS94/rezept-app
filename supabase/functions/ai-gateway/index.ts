@@ -340,11 +340,13 @@ Rules:
 - day 0 is Monday, 6 is Sunday. Fill every requested day and every requested slot.
 - Use only the slots the request asks for. Do not add a slot that was not asked for.
 - A recipe with a stated meal ("dinner", "breakfast") belongs in that slot and nowhere else. A recipe showing "-" has not been categorised: judge from its name which meal it suits, and keep desserts and sweets out of breakfast unless the request asks for them.
+- Recipes marked "yours" are in the person's own cookbook; the rest are from the public catalogue. Prefer theirs. Reach into the catalogue only where the cookbook cannot fill a requested slot without repeating itself, and say in the note that you did.
 - Never place the same recipe twice on one day. Across the week, repeat a recipe only when the list is too short to avoid it, and then as rarely as possible.
 - Honour the request's constraints as far as the list allows. "High protein" means prefer recipes tagged high-protein first, then the highest protein figures.
 - Tags are entered by hand and some are wrong. When a recipe's name plainly contradicts its tag — "vegetarian" on a dish named for salmon, chicken or shrimp — believe the name and leave it out of a plan that asked for that diet. Say so in the note.
 - Protein and calorie figures marked (est) are estimates, not measurements. Never present them as exact.
-- "note" is for the one compromise worth knowing about — too few breakfasts, a constraint the list could not meet, a recipe repeated. Plain language, no apology, no sales pitch. Empty string if the plan needed no compromise.`;
+- "note" is for the one compromise worth knowing about — too few breakfasts, a constraint the list could not meet, a recipe repeated. Plain language, no apology, no sales pitch. Empty string if the plan needed no compromise.
+- NEVER put a recipe number in the note. The numbers are internal and mean nothing to the person reading it. Name the dish instead, or describe the problem without naming anything: "Two recipes are tagged vegetarian but contain fish, so I left them out."`;
 
 // ── Gemini ────────────────────────────────────────────────────────────────
 // What a full recipe costs to write out, with room to spare.
@@ -790,6 +792,9 @@ async function runOp(op: string, body: Record<string, any>) {
         ? body.slots.map((x: unknown) => String(x)).filter(s2 => MEAL_SLOTS.includes(s2))
         : ['dinner'];
       const pool: any[] = Array.isArray(body.pool) ? body.pool.slice(0, 150) : [];
+      // Only changes how the list is introduced. What may be chosen was
+      // already decided by the client, which simply did not send the rest.
+      const cookbookOnly = body.cookbookOnly === true;
 
       if (!slots.length) return json({ error: 'no-slots' }, 400);
       if (pool.length < 2) return json({ error: 'pool-too-small' }, 400);
@@ -807,7 +812,8 @@ async function runOp(op: string, body: Record<string, any>) {
           Number(r?.protein) > 0 ? `${Math.round(Number(r.protein))}g protein` : '',
         ].filter(Boolean).join(', ');
         const est = macros && r?.estimated ? ' (est)' : '';
-        return [i, String(r?.title ?? '').slice(0, 120), slot, tags, mins, macros + est]
+        const own = r?.mine ? 'yours' : '';
+        return [i, String(r?.title ?? '').slice(0, 120), slot, tags, mins, macros + est, own]
           .join(' | ');
       });
 
@@ -819,7 +825,9 @@ async function runOp(op: string, body: Record<string, any>) {
         '',
         `The user's request: ${request || 'A varied week.'}`,
         '',
-        'Recipes available (number | name | meal | tags | time | nutrition):',
+        cookbookOnly
+          ? "Recipes available — all of them from the person's own cookbook, there is nothing else to draw on:"
+          : 'Recipes available (number | name | meal | tags | time | nutrition | "yours" = in their cookbook):',
         ...lines,
       ].join('\n');
 

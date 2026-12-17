@@ -53,6 +53,10 @@ export default function BudgetScreen() {
   // stretch to them.
   const [planRequest, setPlanRequest] = useState('');
   const [planSlots, setPlanSlots] = useState<MealSlot[]>(['dinner']);
+  // Off by default: a cookbook with four recipes in it cannot fill a week, and
+  // a new user would meet the feature at its worst. Off still prefers their
+  // own — the catalogue only fills what the cookbook cannot.
+  const [cookbookOnly, setCookbookOnly] = useState(false);
   // The model's own sentence about what it had to compromise on. Shown under
   // the plan, cleared when the next one is built — it is about this plan, not
   // a standing message.
@@ -185,13 +189,30 @@ export default function BudgetScreen() {
           return;
         }
 
-        const res = await buildAiPlan(options, planRequest, planSlots);
+        const res = await buildAiPlan(options, planRequest, planSlots, {
+          // Which ids are the user's cannot be recovered from the pool after
+          // buildRecipePool has merged and deduplicated it, so it is handed
+          // over separately.
+          cookbookIds: new Set(getCookbookAsRecipes().map(r => r.id)),
+          cookbookOnly,
+        });
         if (!res.ok) {
           if (res.error === 'quota') {
             Alert.alert("That's today's AI", QUOTA_MESSAGE, [
               { text: 'OK', style: 'cancel' },
               { text: 'Shuffle instead', onPress: regeneratePlan },
             ]);
+            return;
+          }
+          if (res.error === 'cookbook-too-small') {
+            Alert.alert(
+              'Your cookbook is too small for that',
+              `There ${res.count === 1 ? 'is 1 recipe' : `are ${res.count ?? 0} recipes`} in it, which is not a week. Turn off "Only my cookbook" and the planner can fill the gaps from the catalogue.`,
+              [
+                { text: 'OK', style: 'cancel' },
+                { text: 'Use the catalogue too', onPress: () => setCookbookOnly(false) },
+              ],
+            );
             return;
           }
           if (res.error === 'too-few') {
@@ -467,7 +488,9 @@ export default function BudgetScreen() {
         <View style={styles.planCard}>
           <Text style={styles.planTitle}>Build my week</Text>
           <Text style={styles.planSub}>
-            Say what you want and the planner picks from your cookbook.
+            {/* It no longer always picks from the cookbook, so it no longer
+                says so — the switch below states where the recipes come from. */}
+            Say what you want and the planner puts the week together.
           </Text>
 
           <Text style={styles.planLabel}>Fill each day</Text>
@@ -489,6 +512,28 @@ export default function BudgetScreen() {
               );
             })}
           </View>
+
+          {/* Where the recipes may come from. A switch rather than a fixed
+              rule: "from my cookbook" is what people mean until their
+              cookbook is too small to mean it, and only they know which. */}
+          <TouchableOpacity
+            style={[styles.sourceRow, cookbookOnly && styles.sourceRowOn]}
+            onPress={() => setCookbookOnly(v => !v)}
+            accessibilityRole="switch"
+            accessibilityState={{ checked: cookbookOnly }}
+          >
+            <View style={[styles.sourceBox, cookbookOnly && styles.sourceBoxOn]}>
+              {cookbookOnly && <Text style={styles.sourceTick}>✓</Text>}
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.sourceLabel}>Only my cookbook</Text>
+              <Text style={styles.sourceHint}>
+                {cookbookOnly
+                  ? 'Nothing from the catalogue, even if the week comes up short.'
+                  : 'Your own recipes come first; the catalogue fills what they cannot.'}
+              </Text>
+            </View>
+          </TouchableOpacity>
 
           <TextInput
             style={styles.planInput}
@@ -933,6 +978,32 @@ const styles = StyleSheet.create({
   slotChipActive: { backgroundColor: '#0D2B63', borderColor: '#0D2B63' },
   slotChipText: { fontSize: 13, fontWeight: '600', color: '#44506B' },
   slotChipTextActive: { color: '#FFF' },
+  sourceRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 11,
+    marginTop: 16,
+    padding: 12,
+    borderRadius: 12,
+    backgroundColor: '#F7F9FC',
+    borderWidth: 1,
+    borderColor: '#E2E6EE',
+  },
+  sourceRowOn: { backgroundColor: '#EEF3FF', borderColor: '#C7D6F5' },
+  sourceBox: {
+    width: 22,
+    height: 22,
+    borderRadius: 6,
+    borderWidth: 1.5,
+    borderColor: '#C3CBD9',
+    backgroundColor: '#FFF',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  sourceBoxOn: { backgroundColor: '#0D2B63', borderColor: '#0D2B63' },
+  sourceTick: { color: '#FFF', fontSize: 13, fontWeight: '800' },
+  sourceLabel: { fontSize: 14, fontWeight: '600', color: '#0D2B63' },
+  sourceHint: { fontSize: 12, color: '#6B7384', marginTop: 2, lineHeight: 16 },
   planInput: {
     marginTop: 14,
     marginBottom: 10,

@@ -50,6 +50,7 @@ file named, and every one of them has a real one.
 |---|---|---|
 | Weekly planner | `app/(tabs)/budget.tsx`, `lib/mealPlan.tsx`, `lib/planner.ts`, `components/WeekPlanBoard.tsx` | File is called budget for historical reasons; `FEATURES.budget` is **off** |
 | Build a week from a sentence | `lib/planner.ts` → `buildAiPlan()`, `ai-gateway` op `meal-plan` | The model picks numbers out of a list we send. It cannot invent a recipe and never sees a paid one |
+| Where the planner may look | the "Only my cookbook" switch, `AiPlanOptions.cookbookOnly` | Off: cookbook preferred, catalogue fills the gaps. On: cookbook alone, and it refuses under two recipes rather than repeating one seven times |
 | Meal of the day | `lib/mealSlots.ts` | Breakfast, lunch, dinner, snack. `asMealSlot()` is the only way a value gets in — nothing else is trusted |
 | Set the meal on a recipe | `components/MealSlotPicker.tsx` | Optional. In the creator upload, creator edit, creator import and cookbook editors |
 | Which meal, read back | `lib/planner.ts` → `fetchMealSlots()` | Its own query on purpose: `meal_slot` is not in `RECIPE_LIST_COLUMNS`, and a failure here is an absence, not an error |
