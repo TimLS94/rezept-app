@@ -26,7 +26,8 @@ file named, and every one of them has a real one.
 | Already swiped | `lib/seen.ts` | Device-local, so a skipped recipe does not come back next visit |
 | Search | `app/search.tsx` | Two sides: recipes, and creators. Creators without a name are filtered out |
 | What others cooked | `lib/popular.ts` | SECURITY DEFINER over `cook_log`; counts people, not entries |
-| Engagement counts | `lib/engagement.ts`, `components/EngagementRow.tsx` | Cooks, likes, saves. Likes show only on a creator's page (`showLikes`) |
+| Engagement counts | `lib/engagement.ts`, `components/EngagementRow.tsx` | Cooks, likes, saves. Likes show on a creator's page and on a recipe (`showLikes`), never on a card you scroll past |
+| Keeping the counts current | `useFocusEffect` on recipe, creator, Discover and Search; `invalidateCookCounts()` inside `logCook` | They loaded once per mount and never moved again — cook mode is pushed *over* the recipe, and Discover is a tab that never unmounts |
 | Like a recipe | `lib/likes.ts`, `supabase/recipe_likes.sql` | Public, Instagram-shaped, creator recipes only. The heart beside the creator on `app/recipe/[id].tsx`. Optimistic, including the count |
 | Gesture hints | `lib/hints.ts` | Keyed and shown once, except Discover's, which is deliberate |
 

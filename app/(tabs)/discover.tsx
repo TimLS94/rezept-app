@@ -43,7 +43,12 @@ const FLIGHT_FROM = { x: width / 2, y: height * 0.42 };
 export default function DiscoverScreen() {
   // Cook counts for the tiles, in one call rather than one per card.
   const [cooks, setCooks] = useState<Record<string, number>>({});
-  useEffect(() => { fetchCookCounts().then(setCooks).catch(() => {}); }, []);
+  // On focus, not on mount. Discover is a tab and stays mounted for the whole
+  // session, so a cook count read once at startup never moved again — not even
+  // after you cooked the recipe yourself.
+  useFocusEffect(
+    useCallback(() => { fetchCookCounts().then(setCooks).catch(() => {}); }, []),
+  );
   const { addFavorite, favorites, loaded: favLoaded } = useFavorites();
   const { isGuest } = useAuth();
   const [activeFilters, setActiveFilters] = useState<DietaryTag[]>([]);

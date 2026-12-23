@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import Avatar from '../../components/Avatar';
 import { 
   View, 
@@ -13,7 +13,7 @@ import {
   Animated,
 } from 'react-native';
 import { Image } from 'expo-image';
-import { router, useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams, useFocusEffect } from 'expo-router';
 import { getRecipeById, Recipe, totalTime, isQuick, isBudget, CUISINES, labelsFor, EQUIPMENT } from '../../data/recipes';
 import { supabase, getCurrentUser } from '../../lib/supabase';
 import { addRecipesToShoppingList } from '../../lib/shopping';
@@ -113,15 +113,23 @@ export default function RecipeDetailScreen() {
   // yet" are the same state, and the screen can only ever show a spinner.
   const [resolving, setResolving] = useState(!localRecipe && !!id);
 
-  // Counted server-side across everyone's cook log and favourites, which are
-  // per-user RLS — the screen gets sums, never who.
-  useEffect(() => {
-    if (!id) return;
-    let active = true;
-    fetchRecipeEngagement(id).then(e => { if (active) setEngagement(e); });
-    loadMyLikes().then(() => { if (active) setLiked(hasLiked(id)); });
-    return () => { active = false; };
-  }, [id]);
+  // Counted server-side across everyone's cook log, likes and favourites,
+  // which are per-user RLS — the screen gets sums, never who.
+  //
+  // On focus, not on mount. Cook mode is pushed on top of this screen rather
+  // than replacing it, so coming back from it left the component mounted and
+  // the effect never ran again: you cooked something and the count underneath
+  // still said what it said before you started. The only way to see the new
+  // number was to leave the recipe entirely and open it again.
+  useFocusEffect(
+    useCallback(() => {
+      if (!id) return;
+      let active = true;
+      fetchRecipeEngagement(id).then(e => { if (active) setEngagement(e); });
+      loadMyLikes().then(() => { if (active) setLiked(hasLiked(id)); });
+      return () => { active = false; };
+    }, [id]),
+  );
 
   // Fades the status-bar scrim in over the last 60pt of the hero.
   const scrollY = useRef(new Animated.Value(0)).current;
@@ -637,7 +645,12 @@ export default function RecipeDetailScreen() {
           )}
         </View>
         <View style={styles.engagementRow}>
-          <EngagementRow engagement={engagement} />
+          {/* showLikes here, unlike on a card. The argument for hiding it —
+              that a like competes with the number that means something — is
+              about a tile you scroll past. This is the screen with the heart
+              on it, and a heart you tap with no number beside it gives you
+              nothing back. */}
+          <EngagementRow engagement={engagement} showLikes />
         </View>
 
         {/* Time breakdown */}

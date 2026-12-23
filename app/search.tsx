@@ -1,10 +1,10 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import Avatar from '../components/Avatar';
 import { fetchCookCounts } from '../lib/engagement';
 import EngagementRow from '../components/EngagementRow';
 import { View, Text, StyleSheet, TouchableOpacity, ScrollView, TextInput } from 'react-native';
 import { Image } from 'expo-image';
-import { router } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
 import { RECIPES, Recipe, DietaryTag, DIETARY_TAGS, isQuick, isBudget } from '../data/recipes';
 import { fetchDbRecipes } from '../lib/recipes';
 import { supabase } from '../lib/supabase';
@@ -28,7 +28,9 @@ type Creator = {
 export default function SearchScreen() {
   // Cook counts for the tiles, in one call rather than one per card.
   const [cooks, setCooks] = useState<Record<string, number>>({});
-  useEffect(() => { fetchCookCounts().then(setCooks).catch(() => {}); }, []);
+  useFocusEffect(
+    useCallback(() => { fetchCookCounts().then(setCooks).catch(() => {}); }, []),
+  );
   const [query, setQuery] = useState('');
   const [activeFilters, setActiveFilters] = useState<string[]>([]);
   const [uploaded, setUploaded] = useState<Recipe[]>([]);

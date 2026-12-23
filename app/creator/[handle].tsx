@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   fetchCreatorEngagement,
   compactCount,
@@ -20,7 +20,7 @@ import {
 } from 'react-native';
 import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
-import { router, useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams, useFocusEffect } from 'expo-router';
 import { Alert as RNAlert, Linking } from 'react-native';
 
 /**
@@ -121,6 +121,32 @@ export default function CreatorProfileScreen() {
   useEffect(() => {
     loadCreator();
   }, [handle]);
+
+  /**
+   * Re-count on every return to this page.
+   *
+   * Liking a recipe happens one screen deeper, and this page stayed mounted
+   * underneath it — so the Likes figure up here kept the value it had when the
+   * page first loaded. Coming back from a recipe you just hearted showed the
+   * old number, which reads as a like that did not register.
+   *
+   * Only the counts, not loadCreator(): the profile, the recipe list, the
+   * subscriber count and the membership state have not changed just because
+   * somebody came back from a recipe, and re-fetching all of them would make
+   * every back-swipe flash the whole page.
+   */
+  const firstFocus = useRef(true);
+  useFocusEffect(
+    useCallback(() => {
+      // The initial load already asked; asking twice on open is a wasted call.
+      if (firstFocus.current) { firstFocus.current = false; return; }
+      const id = creator?.id;
+      if (!id) return;
+      let active = true;
+      fetchCreatorEngagement(id).then(e => { if (active) setEngagement(e); });
+      return () => { active = false; };
+    }, [creator?.id]),
+  );
 
   const loadCreator = async () => {
     if (!handle) return;

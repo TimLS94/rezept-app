@@ -1,4 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { invalidateCookCounts } from './engagement';
 import { supabase, getCurrentUser } from './supabase';
 import type { Recipe } from '../data/recipes';
 
@@ -60,6 +61,11 @@ export async function logCook(recipe: Recipe): Promise<string | null> {
     .insert({ user_id: user.id, recipe_id: recipe.id, recipe_title: recipe.title })
     .select('id')
     .single();
+  // The tile counts on Discover, Search and Home are cached for a minute, and
+  // nothing was clearing them — so the one number you most expect to move
+  // after cooking something sat still. invalidateCookCounts() existed for
+  // exactly this and was never called from anywhere.
+  invalidateCookCounts();
   return data?.id ?? null;
 }
 
@@ -71,4 +77,5 @@ export async function saveCookRating(id: string, rating: number): Promise<void> 
 /** Undo a logged cook — used when a planner tick is taken back. */
 export async function removeCookLog(id: string): Promise<void> {
   await supabase.from('cook_log').delete().eq('id', id);
+  invalidateCookCounts();
 }
