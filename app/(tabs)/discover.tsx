@@ -529,7 +529,7 @@ export default function DiscoverScreen() {
                         </View>
                       )}
                     </View>
-                    <EngagementRow engagement={{ cooked: cooks[recipe.id] ?? 0, favorited: 0, saved: 0 }} size="sm" />
+                    <EngagementRow engagement={{ cooked: cooks[recipe.id] ?? 0, liked: 0, favorited: 0, saved: 0 }} size="sm" />
                     <View style={styles.cardMeta}>
                       <Text style={styles.cardMetaText}>⏱ {recipe.prepTime + recipe.cookTime} min</Text>
                       <Text style={styles.cardMetaText}>📊 {recipe.difficulty}</Text>

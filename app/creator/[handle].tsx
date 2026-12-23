@@ -393,7 +393,7 @@ export default function CreatorProfileScreen() {
               { n: recipes.length, label: recipes.length === 1 ? 'Recipe' : 'Recipes' },
               { n: subscriberCount, label: subscriberCount === 1 ? 'Follower' : 'Followers' },
               { n: engagement.totals.cooked, label: 'Cooked' },
-              { n: engagement.totals.favorited, label: 'Likes' },
+              { n: engagement.totals.liked, label: 'Likes' },
             ].map(stat => (
               <View key={stat.label} style={styles.statItem}>
                 <Text style={styles.statNumber}>{compactCount(stat.n)}</Text>

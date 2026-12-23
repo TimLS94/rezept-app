@@ -247,6 +247,7 @@ checked in December. Verify before relying on any of them.
 | Creator-safe deletion | `delete_account_creator_safe.sql` | ✅ run 2026-12-14. `select pg_get_function_result('public.delete_account'::regproc)` → **jsonb** |
 | Recipe takedown without deletion | `recipe_active.sql` | `is_active` column on recipes |
 | Paid content gate | `get_recipe_full.sql` | Server-side; the client gate alone is not the gate |
+| A like is not a favourite | `recipe_likes.sql` | ⚠️ **NOT RUN YET.** New `recipe_likes` table, plus `liked` added to `recipe_engagement()` and `creator_engagement()`. `favorited` stays in the answer so a bundle without the OTA behaves exactly as before |
 | Which meal a recipe is | `recipe_meal_slot.sql` | ⚠️ **NOT RUN YET.** `meal_slot` on `recipes` and `my_recipes`, plus the column grant and an updated `admin_draft_for_creator`. Deliberately NOT in `RECIPE_LIST_COLUMNS`: `lib/planner.ts` asks for it separately, so the app is unharmed until this runs |
 | The planner remembers the day | `meal_plan_day_slot.sql` | ⚠️ **NOT RUN YET.** `day` and `meal_slot` on `meal_plan_items`. Without it the day a meal sits on is lost on every restart — a bug that predates the AI planner |
 | One handle, one creator | `unique_creator_handle.sql` | ✅ run 2026-12-16. Excludes `''` as well as null, because runtime 1.0.0 clients store a blank handle as the empty string forever. `select indexdef from pg_indexes where indexname = 'profiles_username_unique'` |

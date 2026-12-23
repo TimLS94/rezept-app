@@ -6,7 +6,11 @@
 import { supabase, getCurrentUser } from './supabase';
 
 export type ProfileStats = {
-  liked: number;       // swiped right in Discover
+  // Favourites, not likes. It counts favorite_recipes — what you swiped right
+  // on in Discover and what you bookmarked on a recipe — and the profile
+  // labelled it "Recipes Liked" until likes became their own thing
+  // (supabase/recipe_likes.sql). Your private shelf is not applause.
+  favorited: number;
   cooked: number;      // finished in cook mode
   collections: number; // recipes in your own cookbook
   following: number;   // creators you subscribe to
@@ -14,7 +18,7 @@ export type ProfileStats = {
 
 export async function fetchProfileStats(): Promise<ProfileStats> {
   const user = await getCurrentUser();
-  if (!user) return { liked: 0, cooked: 0, collections: 0, following: 0 };
+  if (!user) return { favorited: 0, cooked: 0, collections: 0, following: 0 };
 
   const count = async (table: string, column: string) => {
     const { count: n } = await supabase
@@ -26,14 +30,14 @@ export async function fetchProfileStats(): Promise<ProfileStats> {
 
   // All four at once: this sits at the top of the screen, so it should not be
   // four sequential round trips before anything renders.
-  const [liked, cooked, collections, following] = await Promise.all([
+  const [favorited, cooked, collections, following] = await Promise.all([
     count('favorite_recipes', 'user_id'),
     count('cook_log', 'user_id'),
     count('my_recipes', 'user_id'),
     count('creator_subscribers', 'subscriber_id'),
   ]);
 
-  return { liked, cooked, collections, following };
+  return { favorited, cooked, collections, following };
 }
 
 export type CookedEntry = {

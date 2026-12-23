@@ -188,7 +188,7 @@ export default function SearchScreen() {
                   <Image source={{ uri: recipe.image }} style={styles.cardImage} />
                   <View style={styles.cardContent}>
                     <Text style={styles.cardTitle} numberOfLines={2}>{recipe.title}</Text>
-                    <EngagementRow engagement={{ cooked: cooks[recipe.id] ?? 0, favorited: 0, saved: 0 }} size="sm" />
+                    <EngagementRow engagement={{ cooked: cooks[recipe.id] ?? 0, liked: 0, favorited: 0, saved: 0 }} size="sm" />
                     <Text style={styles.cardMeta}>
                       {recipe.prepTime + recipe.cookTime} min • {recipe.calories} cal
                     </Text>

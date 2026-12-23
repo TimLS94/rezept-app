@@ -106,7 +106,7 @@ const navStyles = StyleSheet.create({
 });
 
 export default function ProfileScreen() {
-  const [stats, setStats] = useState<ProfileStats>({ liked: 0, cooked: 0, collections: 0, following: 0 });
+  const [stats, setStats] = useState<ProfileStats>({ favorited: 0, cooked: 0, collections: 0, following: 0 });
   useEffect(() => { fetchProfileStats().then(setStats).catch(() => {}); }, []);
   const { role, isGuest } = useAuth();
   // Which profile to show is a question about identity, not about
@@ -621,7 +621,7 @@ export default function ProfileScreen() {
         {!isCreator && (
         <View style={styles.statsRow}>
           {[
-            { n: stats.liked, label: 'Recipes Liked' },
+            { n: stats.favorited, label: 'Favourites' },
             { n: stats.cooked, label: 'Meals Cooked' },
             { n: stats.collections, label: 'Collections' },
             { n: stats.following, label: 'Following' },

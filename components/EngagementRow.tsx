@@ -45,8 +45,12 @@ export default function EngagementRow({
   // an evening on it, and next to that number the other two only made it
   // smaller. Likes and saves are still counted and still on the profile totals;
   // they are just not what a recipe card is for.
+  //
+  // `liked`, not `favorited`. This read the favourite count until
+  // supabase/recipe_likes.sql, which meant the private shelf somebody keeps was
+  // being published here as applause they never gave.
   const cooks = engagement.cooked > 0;
-  const likes = showLikes && engagement.favorited > 0;
+  const likes = showLikes && engagement.liked > 0;
   // Still nothing rather than a row of noughts — now across both figures.
   if (!cooks && !likes) return null;
 
@@ -68,7 +72,7 @@ export default function EngagementRow({
               costs an evening and a shopping trip, liking it costs a tap.
               Same size, different weight of meaning, and the order says so. */}
           <Text style={[s.count, s.likeCount, sm && s.countSm]}>
-            {compactCount(engagement.favorited)} {engagement.favorited === 1 ? 'like' : 'likes'}
+            {compactCount(engagement.liked)} {engagement.liked === 1 ? 'like' : 'likes'}
           </Text>
         </View>
       )}

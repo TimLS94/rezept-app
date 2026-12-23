@@ -3,6 +3,7 @@ import type { User } from '@supabase/supabase-js';
 import { supabase, getCurrentUser } from './supabase';
 import { FEATURES } from './features';
 import { initPurchases, logOutPurchases } from './purchases';
+import { invalidateMyLikes } from './likes';
 import { fetchMyProfile } from './profile';
 
 export type Role = 'user' | 'creator' | 'admin';
@@ -43,6 +44,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setRole(null);
       setIsPremium(false);
       logOutPurchases();
+      // Otherwise the next person on this device opens a recipe and finds it
+      // already hearted by whoever was signed in before them.
+      invalidateMyLikes();
       return null;
     }
     initPurchases(u.id); // inert until real RevenueCat keys + dev build

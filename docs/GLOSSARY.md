@@ -27,6 +27,7 @@ file named, and every one of them has a real one.
 | Search | `app/search.tsx` | Two sides: recipes, and creators. Creators without a name are filtered out |
 | What others cooked | `lib/popular.ts` | SECURITY DEFINER over `cook_log`; counts people, not entries |
 | Engagement counts | `lib/engagement.ts`, `components/EngagementRow.tsx` | Cooks, likes, saves. Likes show only on a creator's page (`showLikes`) |
+| Like a recipe | `lib/likes.ts`, `supabase/recipe_likes.sql` | Public, Instagram-shaped, creator recipes only. The heart beside the creator on `app/recipe/[id].tsx`. Optimistic, including the count |
 | Gesture hints | `lib/hints.ts` | Keyed and shown once, except Discover's, which is deliberate |
 
 ## Cooking
@@ -70,7 +71,7 @@ file named, and every one of them has a real one.
 | Write one by hand | `app/cookbook/new.tsx` | No AI, no import, no Premium |
 | Import one | `app/cookbook/import.tsx`, `lib/importQuota.ts` | Screenshot, photo or pasted text. Two quota buckets, because a scraper call costs more than an AI call |
 | Adapt a creator's recipe | `supabase/cookbook_edits.sql` | Your amounts and notes; their original untouched |
-| Favourites | `lib/favorites.tsx`, `app/favorites.tsx` | Stores a full jsonb snapshot, so a favourite survives its author |
+| Favourites | `lib/favorites.tsx`, `app/favorites.tsx` | **Private.** Your own shelf, with collections, and a full jsonb snapshot so it survives its author. Not a like — its icon is a bookmark and its count is never published |
 | Share a recipe out | `lib/share.ts`, `app/s/[token].tsx`, `supabase/functions/share` | Two payloads: a link for creator recipes, the text for your own |
 | Share into the app | `app/shareintent.tsx`, `app/+native-intent.ts`, `lib/shareHandler.ts` | Deep links are handled before route matching; the two paths are separate on purpose |
 

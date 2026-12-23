@@ -30,6 +30,7 @@ import {
   EMPTY_ENGAGEMENT,
   type Engagement,
 } from '../../lib/engagement';
+import { loadMyLikes, hasLiked, toggleLike } from '../../lib/likes';
 import EngagementRow from '../../components/EngagementRow';
 import { copyRecipeToCookbook, fetchMyRecipeById } from '../../lib/myRecipes';
 import { FEATURES } from '../../lib/features';
@@ -84,6 +85,10 @@ export default function RecipeDetailScreen() {
   const [activeTab, setActiveTab] = useState<'ingredients' | 'steps'>('ingredients');
   const [viewerUri, setViewerUri] = useState<string | null>(null);
   const [engagement, setEngagement] = useState<Engagement>(EMPTY_ENGAGEMENT);
+  // Held separately from `engagement` so the heart can flip on the tap while
+  // the count catches up from the server a moment later.
+  const [liked, setLiked] = useState(false);
+  const [likeBusy, setLikeBusy] = useState(false);
   const [togglingPaid, setTogglingPaid] = useState(false);
   
   // Check if current user is the recipe owner (can edit)
@@ -114,6 +119,7 @@ export default function RecipeDetailScreen() {
     if (!id) return;
     let active = true;
     fetchRecipeEngagement(id).then(e => { if (active) setEngagement(e); });
+    loadMyLikes().then(() => { if (active) setLiked(hasLiked(id)); });
     return () => { active = false; };
   }, [id]);
 
@@ -204,6 +210,38 @@ export default function RecipeDetailScreen() {
       .maybeSingle()
       .then(({ data }) => setSavedToCookbook(!!data));
   }, [id, user]);
+
+  /**
+   * Like, or take it back.
+   *
+   * Optimistic, including the count beside it: a heart that waits for the
+   * network before it fills reads as a broken button, and this is the cheapest
+   * act in the app. A failed write puts both back exactly where they were.
+   */
+  const onLike = async () => {
+    if (!id || likeBusy) return;
+    if (isGuest || !user) {
+      Alert.alert('Sign in to like', 'Likes are how a creator sees that their work landed.', [
+        { text: 'Not now', style: 'cancel' },
+        { text: 'Sign in', onPress: () => router.push('/login') },
+      ]);
+      return;
+    }
+
+    const next = !liked;
+    setLiked(next);
+    setEngagement(e => ({ ...e, liked: Math.max(0, e.liked + (next ? 1 : -1)) }));
+    setLikeBusy(true);
+    const res = await toggleLike(id, next);
+    setLikeBusy(false);
+    if (!res.ok) {
+      setLiked(!next);
+      setEngagement(e => ({ ...e, liked: Math.max(0, e.liked + (next ? -1 : 1)) }));
+      if (res.error === 'not-authenticated') {
+        Alert.alert('Sign in to like', 'Your session has expired.');
+      }
+    }
+  };
 
   const toggleCookbookSave = async () => {
     if (!id || savingToCookbook) return;
@@ -571,12 +609,19 @@ export default function RecipeDetailScreen() {
             <Text style={styles.influencerName}>{recipe.influencer.name}</Text>
             <Text style={styles.influencerHandle}>{recipe.influencer.handle} ›</Text>
           </TouchableOpacity>
+          {/* The heart next to the creator is a LIKE, not a bookmark. It
+              toggled the private favourites list until now, which is why the
+              count under it was a favourite count wearing the word "likes".
+              A bookmark lives further down, with a bookmark's icon. */}
           <TouchableOpacity
             style={styles.favoriteButton}
-            onPress={() => toggleFavorite(recipe)}
+            onPress={onLike}
+            accessibilityRole="button"
+            accessibilityLabel={liked ? 'Unlike this recipe' : 'Like this recipe'}
+            accessibilityState={{ selected: liked }}
           >
-            <Text style={[styles.favoriteIcon, isFavorite(recipe.id) && styles.favoriteIconActive]}>
-              {isFavorite(recipe.id) ? '♥' : '♡'}
+            <Text style={[styles.favoriteIcon, liked && styles.favoriteIconActive]}>
+              {liked ? '♥' : '♡'}
             </Text>
           </TouchableOpacity>
           {!isOwner && (
@@ -844,9 +889,13 @@ export default function RecipeDetailScreen() {
               style={[styles.saveButton, isFavorite(recipe.id) && styles.saveButtonActive]}
               onPress={() => toggleFavorite(recipe)}
             >
-              <Text style={styles.saveButtonIcon}>{isFavorite(recipe.id) ? '❤️' : '🤍'}</Text>
+              {/* A bookmark, not a heart. Favouriting is the private act —
+                  your own shelf, your own collections — and dressing it as a
+                  heart is what made the two indistinguishable in the first
+                  place. The heart is up by the creator and means like. */}
+              <Text style={styles.saveButtonIcon}>{isFavorite(recipe.id) ? '🔖' : '📑'}</Text>
               <Text style={[styles.saveButtonText, isFavorite(recipe.id) && styles.saveButtonTextActive]}>
-                {isFavorite(recipe.id) ? 'Favorited' : 'Favorite'}
+                {isFavorite(recipe.id) ? 'Saved to favourites' : 'Save to favourites'}
               </Text>
             </TouchableOpacity>
             <TouchableOpacity
