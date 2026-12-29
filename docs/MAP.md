@@ -381,12 +381,81 @@ a year, which is when tax forms start, not when transfers get tedious.
 
 ---
 
+## Push notifications — priced, not built (2026-12-29)
+
+Deliberately deferred. The cost is not the code; it is that **push cannot ship
+over the air**, and that is the whole point of this note — so nobody re-opens
+the question and re-discovers it.
+
+**Why no OTA.** `expo-notifications` is a native module and is not in the
+installed binary — `package.json` has no notification dependency and there is
+no push code anywhere in `app/`, `lib/` or `supabase/`. Worse than merely not
+working: `runtimeVersion` is `{ policy: 'appVersion' }` and `version` is
+`1.0.1`, so a bundle importing the module keeps runtime `1.0.1` and **is
+delivered to the very binaries that lack it**. The app then crashes at launch
+for everyone. Shipping push means bumping `version` to `1.0.2`, an EAS Build,
+and App Store review — and the 1.0.1 installs stop receiving OTAs the moment
+the channel splits, until each person updates from the App Store.
+
+**What Expo requires** (docs read 2026-12-29; note the versioned URL for v54
+now serves the v58 reference, so treat version-specific details as unverified
+for SDK 54):
+
+- "A development build is required to use push notifications." Remote push has
+  not worked in Expo Go since SDK 53. Local notifications still do.
+- iOS: a paid Apple Developer account, and an APNs key generated through
+  `eas credentials`. The config plugin adds the APNs entitlement itself
+  (`enableRemoteNotifications`, default true) — there is no manual Xcode
+  capability step in the docs.
+- Token: `getExpoPushTokenAsync({ projectId })`. It rejects with
+  `ERR_NOTIFICATIONS_NO_EXPERIENCE_ID` if no project id is resolvable, and the
+  docs recommend passing it explicitly rather than relying on the build.
+- Permission: `getPermissionsAsync()` then `requestPermissionsAsync()`. Read
+  `ios.status`, not the root `status`. No Info.plist usage description needed.
+- Sending: `POST https://exp.host/--/api/v2/push/send`, no auth required by
+  default (an access token can be enforced from the Expo dashboard). One
+  message or an array of **up to 100**, same project, payload ≤ 4 KiB, 600
+  notifications/second/project.
+- Receipts: `POST https://exp.host/--/api/v2/push/getReceipts`, ≤ 1000 ids,
+  checked ~15 minutes after sending, cleared after 24 hours. A
+  `DeviceNotRegistered` receipt means stop sending to that token — without
+  reading receipts the token table rots silently.
+
+**Also in the way:** the EAS submit API key belongs to the old Apple team
+(see Known gaps), so the binary would go up through Transporter.
+
+**The notification set, when it is built.** Grounded in tables that already
+exist, not wishes:
+
+| Notification | Source | Why it earns a slot |
+|---|---|---|
+| A creator you follow posted a recipe | `creator_subscribers` + new `recipes` row | The follow graph and its UI already exist on `app/creator/[handle].tsx`. A creator posts a few times a week, so the volume is self-limiting |
+| Tonight's dinner | `meal_plan_items.day` | Only works now that `meal_plan_day_slot.sql` is live. Once a day, only when a plan exists, and it carries the cook time and what is missing from the shopping list |
+| Someone bought your recipe | `purchases` | Creators check earnings obsessively; this is the one they would turn on first |
+| A new follower | `creator_subscribers` | Cheap, welcome, rare |
+| Your payout is on its way | `run_payouts` | Monthly, and it is money |
+
+Deliberately **not** on the list: one notification per like (batch it daily or
+not at all), "you haven't cooked in three days" (guilt, and it teaches people
+to switch notifications off), and shopping reminders (the app cannot know when
+somebody is in a shop).
+
+**What can be built without a review.** An in-app activity area — the same
+five events, read from the same tables, shown as a list with an unread count
+on the tab. No native module, no new permission, so it goes out as an OTA. It
+does not reach somebody who has closed the app, which is exactly what push is
+for, but it is the whole feature minus the delivery — and the delivery can be
+bolted on later without rewriting any of it. Not built; not approved.
+
+---
+
 ## Known gaps
 
 - **No channel to reach a user.** No push notifications, and no product email:
   Resend carries authentication mail only (see Email above), nothing we can
   write. When a creator leaves, their paying members can only be told by the
-  creator.
+  creator. Push is priced out in the section above — it needs a new binary and
+  an App Store review, so it is not an OTA away.
 - ~~29 recipes point at expired Instagram image URLs.~~ Checked 2026-12-14:
   all 105 recipe images are in our own storage, none point outside it.
 - **The EAS submit API key belongs to the old Apple team.** `eas submit`
