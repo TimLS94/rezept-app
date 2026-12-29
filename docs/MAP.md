@@ -261,6 +261,19 @@ public creator profile. The whole point of that flag.
 | Always flagged | same | `estimated: true` + `estimated_at`. `NutritionFields` clears it the moment a person types in a field |
 | `Number(null)` is 0 | same | So is `Number([])` and `Number(false)`. A naive coercion turned `{"calories": null}` into a flagged 0/0/0/0 block — a recipe claiming no calories, worse than the bug being fixed. Only a number or a numeric string counts |
 
+**A photographed recipe lost its picture after a day.** The cookbook import
+saved ImagePicker's own URI as the recipe's image — a `file://` path in the
+app's cache directory. It renders while that cache survives and never renders
+on another device, and no screen has an `onError` fallback, so a dead path is
+a grey box. `lib/storage.ts` has carried the warning in a comment since it was
+written ("never a device-local file:// path"), and `app/creator/import.tsx`
+has called `uploadBase64Image` all along — only the user-facing import did
+not. It now uploads the photo while the base64 is still in memory, awaited
+rather than backgrounded because Save is reachable the moment the review
+opens, and `imageToSave()` refuses to write a device path whatever happens.
+`fix_device_local_images.sql` is the rows already saved; the bytes they point
+at are gone, so the stock photo is all there is to offer.
+
 **The "where should this go?" question rendered as two empty pills.** A creator
 sees the cookbook import as well as the Studio's own, and the two write to
 different places, so the screen asks which. That selector sat *inside* the
@@ -294,7 +307,8 @@ checked in December. Verify before relying on any of them.
 | A like is not a favourite | `recipe_likes.sql` | ✅ run 2026-12-27, re-verified 2026-12-29: `recipe_likes` selectable, `recipe_engagement()` answers `{liked, saved, cooked, favorited}`. `favorited` stays in the answer so a bundle without the OTA behaves exactly as before |
 | Which meal a recipe is | `recipe_meal_slot.sql` | ✅ run 2026-12-26, re-verified 2026-12-29: `meal_slot` readable on `recipes` and `my_recipes`. Deliberately NOT in `RECIPE_LIST_COLUMNS`: `lib/planner.ts` asks for it separately |
 | The planner remembers the day | `meal_plan_day_slot.sql` | ✅ run 2026-12-26, re-verified 2026-12-29: `day` and `meal_slot` selectable on `meal_plan_items`. Without it the day a meal sits on was lost on every restart — a bug that predated the AI planner |
-| Five unflagged calorie figures | `backfill_unflagged_nutrition.sql` | ⚠️ **NOT RUN YET.** Fills `nutrition` on the five live recipes that had `calories` and no flag, so `caloriesLabel()` stops printing a guess as a measurement. Guarded on `nutrition is null`, so re-running cannot overwrite a hand-entered figure |
+| Five unflagged calorie figures | `backfill_unflagged_nutrition.sql` | ✅ run 2026-12-29, verified: all five carry four figures and `estimated: true`, and the count of active recipes with an unflagged calorie figure is **0**. Guarded on `nutrition is null`, so re-running cannot overwrite a hand-entered figure |
+| Device paths as recipe images | `fix_device_local_images.sql` | ⚠️ **NOT RUN YET.** Replaces `file://` images in `my_recipes` (and checks `recipes`) with the stock photo. Starts with a look-first count — run that on its own before the write |
 | One handle, one creator | `unique_creator_handle.sql` | ✅ run 2026-12-16. Excludes `''` as well as null, because runtime 1.0.0 clients store a blank handle as the empty string forever. `select indexdef from pg_indexes where indexname = 'profiles_username_unique'` |
 
 **A thing to know before adding a column to `recipes`:** `select` was revoked

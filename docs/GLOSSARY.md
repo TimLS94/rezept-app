@@ -72,6 +72,7 @@ file named, and every one of them has a real one.
 | Write one by hand | `app/cookbook/new.tsx` | No AI, no import, no Premium |
 | Import one | `app/cookbook/import.tsx`, `lib/importQuota.ts` | Screenshot, photo or pasted text. Two quota buckets, because a scraper call costs more than an AI call |
 | Nutrition on an import | `lib/openai.ts` → `withNutrition()` | All four figures or none, always `estimated: true`. The extraction returned calories alone until 2026-12-29 |
+| The picture on an import | `lib/storage.ts` → `uploadBase64Image()`, `imageToSave()` | Uploaded at import. A `file://` path is never written — it rots with the cache and renders nowhere else |
 | Cookbook or creator profile | `app/cookbook/import.tsx`, `styles.targetBlock` | A creator sees both targets. Its own block above the buttons — inside the action row it collapsed to two unlabelled pills |
 | Adapt a creator's recipe | `supabase/cookbook_edits.sql` | Your amounts and notes; their original untouched |
 | Favourites | `lib/favorites.tsx`, `app/favorites.tsx` | **Private.** Your own shelf, with collections, and a full jsonb snapshot so it survives its author. Not a like — its icon is a bookmark and its count is never published |

@@ -2,7 +2,7 @@ import { useState, useEffect, useRef } from 'react';
 import { FEATURES } from '../../lib/features';
 import { isServiceNotice } from '../../lib/instagram';
 import ServiceNotice from '../../components/ServiceNotice';
-import { uploadImageFromUrl } from '../../lib/storage';
+import { uploadImageFromUrl, uploadBase64Image } from '../../lib/storage';
 import * as Clipboard from 'expo-clipboard';
 import {
   View,
@@ -64,6 +64,30 @@ type InputMode = 'link' | 'screenshot' | 'camera' | 'text';
 // screenshot at 0.5 quality is still perfectly legible — the fridge scan has
 // worked at this setting all along.
 const MAX_SCREENSHOTS = 6;
+
+// Shown when an import has no picture of its own.
+const STOCK_IMAGE = 'https://images.unsplash.com/photo-1495521821757-a1efb6729352?w=800';
+
+/**
+ * What actually gets written to the recipe's `image` column.
+ *
+ * A photographed recipe used to be saved with ImagePicker's own URI — a
+ * file:// path inside the app's cache directory. It rendered for as long as
+ * that cache survived, so the picture was there at import and gone a day or
+ * so later, and it never rendered on a second device at all. Storage is
+ * purged by iOS whenever it likes and wiped by any reinstall.
+ *
+ * `lib/storage.ts` has said so in a comment the whole time — "never a
+ * device-local file:// path, which only works briefly on the source device"
+ * — and `app/creator/import.tsx` has called `uploadBase64Image` all along.
+ * This screen never did.
+ *
+ * A device path reaching here now means the upload failed. The stock photo is
+ * the better answer: it is a picture that keeps working, where the other is a
+ * picture that is guaranteed to break later in someone's cookbook.
+ */
+const imageToSave = (url: string) =>
+  !url || url.startsWith('file://') || url.startsWith('/') ? STOCK_IMAGE : url;
 const IMAGE_QUALITY = 0.5;
 
 // Where an imported recipe goes, and why it is not a creator recipe.
@@ -404,9 +428,21 @@ export default function ImportRecipeScreen() {
         return;
       }
 
-      // Use first screenshot as thumbnail
-      if (screenshotUris.length > 0) {
-        setThumbnailUrl(screenshotUris[0]);
+      // Put the photo somewhere it will survive, now, while the base64 is
+      // still here — a few lines down it is deliberately thrown away.
+      //
+      // Awaited rather than left running in the background: the review step
+      // opens straight after this and Save is reachable immediately, so a
+      // background upload is a race against the person's own thumb. They are
+      // already watching a spinner; one image on top of a model call is not
+      // the slow part of an import.
+      if (screenshotUris.length > 0) setThumbnailUrl(screenshotUris[0]);
+      if (screenshots.length > 0) {
+        const hosted = await uploadBase64Image(screenshots[0], 'recipes');
+        // Failure keeps the local URI, which is still the right thing to show
+        // in the review — it is the photo they just took. imageToSave() is
+        // what stops it reaching the database.
+        if (hosted) setThumbnailUrl(hosted);
       }
 
       await book(inputMode as ImportKind);
@@ -447,7 +483,7 @@ export default function ImportRecipeScreen() {
       const published = await createRecipe({
         title: recipe.title,
         description: recipe.description,
-        image: thumbnailUrl || 'https://images.unsplash.com/photo-1495521821757-a1efb6729352?w=800',
+        image: imageToSave(thumbnailUrl),
         prepTime: recipe.prepTime,
         cookTime: recipe.cookTime,
         servings: recipe.servings,
@@ -479,7 +515,7 @@ export default function ImportRecipeScreen() {
     const result = await saveMyRecipe({
       title: recipe.title,
       description: recipe.description,
-      image: thumbnailUrl || 'https://images.unsplash.com/photo-1495521821757-a1efb6729352?w=800',
+      image: imageToSave(thumbnailUrl),
       prepTime: recipe.prepTime,
       cookTime: recipe.cookTime,
       servings: recipe.servings,
