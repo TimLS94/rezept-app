@@ -39,9 +39,19 @@ export type ExtractedRecipe = {
    *  of them by a guess, and the weekly planner infers an uncategorised recipe
    *  from its name anyway. */
   mealSlot?: string | null;
-  /** Not produced by the extraction — the recipe prompt returns calories
-   *  only. It exists so the review step can hold macros the person enters
-   *  or estimates before publishing, instead of making them republish. */
+  /** All four figures, filled by `parseRecipeJson` from the extraction and
+   *  always flagged `estimated`.
+   *
+   *  The extraction used to return calories and nothing else, so the review
+   *  step opened with one number filled and the three macros on zero. That
+   *  reads as "this dish has no protein", and tapping Estimate then changed
+   *  the calorie figure too — 220 became 274 — which makes the first number
+   *  look like it was never real. It was not: the prompt asked for a guess
+   *  from the dish's name. Worse, nothing carried the `estimated` flag, so a
+   *  recipe saved without tapping Estimate went out with a model's guess
+   *  printed as a measurement, on a public creator profile. Four figures now
+   *  arrive together, derived from the ingredients, and they say what they
+   *  are. */
   nutrition?: { calories?: number; protein?: number; carbs?: number; fat?: number;
                 estimated?: boolean; estimated_at?: string };
   /** Total ingredient cost, if the person reviewing the import fills one in.
@@ -76,11 +86,77 @@ function parseRecipeJson(text: string): ExtractedRecipe | null {
   if (start === -1 || end <= start) return null;
 
   try {
-    return JSON.parse(jsonStr.slice(start, end + 1)) as ExtractedRecipe;
+    const raw = JSON.parse(jsonStr.slice(start, end + 1)) as Record<string, unknown>;
+    return withNutrition(raw);
   } catch {
     console.warn('Recipe JSON did not parse:', jsonStr.slice(0, 200));
     return null;
   }
+}
+
+/**
+ * Move the extraction's four nutrition figures into `nutrition`, flagged.
+ *
+ * Two rules, and they are the whole point:
+ *
+ *  - All four or none. A half-filled block — calories with the macros on
+ *    zero — is the state that made the review screen look broken and made
+ *    the Estimate button look like it was changing facts.
+ *  - Flagged, always. The model derived these; nobody measured them. The flag
+ *    is what stops `caloriesLabel` printing "220 cal" as though it were read
+ *    off a label, and it clears itself the moment a person edits a field.
+ *
+ * Read from the top level, with a nested `nutrition` object accepted too:
+ * the prompt asks for siblings, but a model that nests them anyway should not
+ * cost the person their figures.
+ */
+function withNutrition(raw: Record<string, unknown>): ExtractedRecipe {
+  const nested = (raw.nutrition ?? {}) as Record<string, unknown>;
+  const int = (key: string) => {
+    const v = nested[key] ?? raw[key];
+    // Not `Number(v)` straight off: Number(null), Number([]) and Number(false)
+    // are all 0, so a model answering {"calories": null, "protein": null} would
+    // have produced a complete, flagged 0/0/0/0 block — a recipe claiming to
+    // have no calories, which is worse than the half-filled state this exists
+    // to end. Only a number or a numeric string counts.
+    if (typeof v !== 'number' && typeof v !== 'string') return undefined;
+    if (typeof v === 'string' && !v.trim()) return undefined;
+    const n = Math.round(Number(v));
+    return Number.isFinite(n) && n >= 0 ? n : undefined;
+  };
+
+  const calories = int('calories');
+  const protein = int('protein');
+  const carbs = int('carbs');
+  const fat = int('fat');
+
+  const recipe = raw as unknown as ExtractedRecipe;
+  // The siblings have done their job; leaving them on the object invites a
+  // later save to pass one through unflagged.
+  delete (recipe as Record<string, unknown>).protein;
+  delete (recipe as Record<string, unknown>).carbs;
+  delete (recipe as Record<string, unknown>).fat;
+
+  // Calories alone is the old shape and the broken one. Require a macro with
+  // it, or treat the whole block as absent and let the person estimate.
+  // Zero calories counts as absent too: no serving of food has none, so a 0
+  // there is the model failing, not an answer.
+  if (!calories || (protein == null && carbs == null && fat == null)) {
+    recipe.calories = 0;
+    recipe.nutrition = undefined;
+    return recipe;
+  }
+
+  recipe.calories = calories;
+  recipe.nutrition = {
+    calories,
+    protein,
+    carbs,
+    fat,
+    estimated: true,
+    estimated_at: new Date().toISOString(),
+  };
+  return recipe;
 }
 
 // When the model gets no usable content it politely returns an empty template

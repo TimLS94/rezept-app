@@ -40,7 +40,7 @@ file named, and every one of them has a real one.
 | Cooked counter | `lib/cookStats.ts` | Device-local, drives the awards |
 | Serving scaling | `lib/servings.ts`, `components/ServingsStepper.tsx` | Per-recipe override, device-local |
 | Household portions | `lib/family.ts`, `components/FamilyMembers.tsx` | Sums members' multipliers — a child counts as half |
-| Nutrition | `lib/nutrition.ts`, `components/NutritionStrip.tsx`, `MacroRing.tsx` | The `estimated` flag is load-bearing: a guess shown as a fact is the failure mode |
+| Nutrition | `lib/nutrition.ts`, `components/NutritionStrip.tsx`, `MacroRing.tsx` | The `estimated` flag is load-bearing: a guess shown as a fact is the failure mode. `caloriesLabel()` drops the tilde without it |
 | What you ate | `lib/nutritionLog.ts`, `app/profile/nutrition-log.tsx` | Built from `cook_log` only — never from what was merely planned |
 | Daily targets | `app/profile/nutrition.tsx` | |
 | Cooking history | `app/profile/history.tsx` | |
@@ -71,6 +71,8 @@ file named, and every one of them has a real one.
 | Collections | `lib/collections.ts`, `app/cookbook/collection/[id].tsx` | A name, an icon, a list of ids. Deleting one keeps the recipes |
 | Write one by hand | `app/cookbook/new.tsx` | No AI, no import, no Premium |
 | Import one | `app/cookbook/import.tsx`, `lib/importQuota.ts` | Screenshot, photo or pasted text. Two quota buckets, because a scraper call costs more than an AI call |
+| Nutrition on an import | `lib/openai.ts` → `withNutrition()` | All four figures or none, always `estimated: true`. The extraction returned calories alone until 2026-12-29 |
+| Cookbook or creator profile | `app/cookbook/import.tsx`, `styles.targetBlock` | A creator sees both targets. Its own block above the buttons — inside the action row it collapsed to two unlabelled pills |
 | Adapt a creator's recipe | `supabase/cookbook_edits.sql` | Your amounts and notes; their original untouched |
 | Favourites | `lib/favorites.tsx`, `app/favorites.tsx` | **Private.** Your own shelf, with collections, and a full jsonb snapshot so it survives its author. Not a like — its icon is a bookmark and its count is never published |
 | Share a recipe out | `lib/share.ts`, `app/s/[token].tsx`, `supabase/functions/share` | Two payloads: a link for creator recipes, the text for your own |

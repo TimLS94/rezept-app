@@ -938,22 +938,21 @@ Steps:
 
             <RecipeEditor value={recipe} onChange={setRecipe} />
 
-            <View style={styles.actionRow}>
-              <TouchableOpacity
-                style={styles.secondaryButton}
-                onPress={() => {
-                  setStep('input');
-                  setRecipe(null);
-                }}
-              >
-                <Text style={styles.secondaryButtonText}>Try Another</Text>
-              </TouchableOpacity>
-              {/* A creator sees this screen as well as the Studio's own import.
-                  The two look alike and write to different places — one to a
-                  private cookbook, one to a public catalogue — and this screen
-                  said nothing about which. A recipe meant for the catalogue
-                  quietly became a private one. It asks now. */}
-              {canUploadRecipes(role) && (
+            {/* A creator sees this screen as well as the Studio's own import.
+                The two look alike and write to different places — one to a
+                private cookbook, one to a public catalogue — and this screen
+                said nothing about which. A recipe meant for the catalogue
+                quietly became a private one. It asks now.
+
+                It sat inside the action row below, which is flexDirection:
+                'row'. With no flex of its own it collapsed to the narrowest
+                width the row would give it, so the two cards rendered as a
+                pair of empty pills between the buttons — a question with no
+                readable text, which is worse than not asking. It is its own
+                block now, above the buttons, where the labels fit. */}
+            {canUploadRecipes(role) && (
+              <View style={styles.targetBlock}>
+                <Text style={styles.targetTitle}>Where should this go?</Text>
                 <View style={styles.targetRow}>
                   {([
                     ['cookbook', 'My cookbook', 'Private to you'],
@@ -969,7 +968,19 @@ Steps:
                     </TouchableOpacity>
                   ))}
                 </View>
-              )}
+              </View>
+            )}
+
+            <View style={styles.actionRow}>
+              <TouchableOpacity
+                style={styles.secondaryButton}
+                onPress={() => {
+                  setStep('input');
+                  setRecipe(null);
+                }}
+              >
+                <Text style={styles.secondaryButtonText}>Try Another</Text>
+              </TouchableOpacity>
 
               <TouchableOpacity style={styles.saveButton} onPress={handleSave}>
                 <Text style={styles.saveButtonText}>
@@ -1256,7 +1267,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   secondaryButtonText: { fontSize: 15, fontWeight: '600', color: '#666' },
-  targetRow: { flexDirection: 'row', gap: 10, marginBottom: 14 },
+  targetBlock: { marginTop: 18 },
+  targetTitle: { fontSize: 13, fontWeight: '700', color: '#555', marginBottom: 8 },
+  targetRow: { flexDirection: 'row', gap: 10 },
   targetCard: {
     flex: 1, borderRadius: 12, padding: 12,
     borderWidth: 1.5, borderColor: '#E6E6E6', backgroundColor: '#FFF',

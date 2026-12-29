@@ -228,6 +228,46 @@ migration still saves its plan, just without days.
 
 ---
 
+## Importing a recipe — what the review screen shows
+
+`app/cookbook/import.tsx` (private cookbook) and `app/creator/import.tsx`
+(public catalogue) both end at a review step built from `RecipeEditor` and
+`components/NutritionFields.tsx`. Two things there were wrong until
+2026-12-29, and both were visible on the screen the whole time.
+
+**The nutrition block opened half filled.** The extraction prompt asked for
+`"calories": <estimated calories per serving>` and nothing else, so the review
+step showed one number and three macros on zero — which reads as a dish with
+no protein. Tapping ✨ Estimate then ran `estimate-nutrition`, which derives
+the figures from the ingredient list, and all four changed at once: 220 kcal
+became 274. The first figure was never real; the prompt had asked the model to
+guess it from the dish's name.
+
+The worse half was invisible. Nothing in that path set `estimated`, so a
+recipe saved without tapping Estimate went out with `calories` set and
+`nutrition` absent — and `caloriesLabel()` prints a bare "220 cal" with no
+tilde when the flag is missing. A model's guess, shown as a measurement, on a
+public creator profile. The whole point of that flag.
+
+| Piece | Where | Notes |
+|---|---|---|
+| The prompts ask for all four | `RECIPE_EXTRACTION_PROMPT`, `VISION_PROMPT` | `calories`, `protein`, `carbs`, `fat` as **top-level siblings**, with the same derivation rules `NUTRITION_PROMPT` uses |
+| Why siblings, not a `nutrition` object | same | Bundles on runtime 1.0.0 never get an OTA and read `calories` only. Three fields they ignore change nothing for them; a nested object they would have passed straight to the save, unflagged |
+| All four, or none | `lib/openai.ts` → `withNutrition()` | Runs inside `parseRecipeJson`, so every import path gets it. Calories without a macro, or a zero, is treated as absent — the person estimates instead of seeing a half-filled block |
+| Always flagged | same | `estimated: true` + `estimated_at`. `NutritionFields` clears it the moment a person types in a field |
+| `Number(null)` is 0 | same | So is `Number([])` and `Number(false)`. A naive coercion turned `{"calories": null}` into a flagged 0/0/0/0 block — a recipe claiming no calories, worse than the bug being fixed. Only a number or a numeric string counts |
+
+**The "where should this go?" question rendered as two empty pills.** A creator
+sees the cookbook import as well as the Studio's own, and the two write to
+different places, so the screen asks which. That selector sat *inside* the
+action row, which is `flexDirection: 'row'`. With no `flex` of its own it
+collapsed to the narrowest width the row would grant it, so the two cards
+appeared between "Try Another" and "Save to Cookbook" as a pair of unlabelled
+pills — a question with no readable text. It is its own block above the
+buttons now.
+
+---
+
 ## Database: what is actually live
 
 `supabase/` holds 73 SQL files and **the filename tells you nothing about

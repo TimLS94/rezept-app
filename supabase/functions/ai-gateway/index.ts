@@ -179,7 +179,10 @@ Return a JSON object with this exact structure:
   "prepTime": <number in minutes>,
   "cookTime": <number in minutes>,
   "servings": <number>,
-  "calories": <estimated calories per serving>,
+  "calories": <calories per serving, worked out from the ingredient list>,
+  "protein": <grams of protein per serving>,
+  "carbs": <grams of carbohydrate per serving>,
+  "fat": <grams of fat per serving>,
   "difficulty": "Easy" | "Medium" | "Hard",
   "dietary": ["healthy", "high-protein", "gluten-free", "vegetarian", "vegan", "dairy-free"],
   "ingredients": [
@@ -223,6 +226,12 @@ Rules:
   what the recipe cannot be made without, and never pans, pots, bowls, knives or an
   oven, which every kitchen has: a line listing those is one people learn to skip,
   and then they skip the air fryer too. Empty array when nothing special is needed.
+- calories, protein, carbs and fat are PER SERVING — work them out from the
+  ingredient list and divide by the serving count, do not guess them from the
+  dish's name. Use standard reference values per ingredient. Ignore anything
+  listed "to taste" and negligible amounts of salt, pepper and water. If an
+  amount is missing, assume a normal household quantity. Whole numbers, never a
+  range and never null. If the source states its own figures, prefer those.
 - Return ONLY valid JSON, no markdown or extra text`;
 
 const VISION_PROMPT = `Analyze this image of a recipe (screenshot from Instagram, TikTok, or similar).
@@ -241,7 +250,10 @@ Return a JSON object with this exact structure:
   "prepTime": <number in minutes, estimate if not shown>,
   "cookTime": <number in minutes, estimate if not shown>,
   "servings": <number, default 4 if not shown>,
-  "calories": <estimated calories per serving>,
+  "calories": <calories per serving, worked out from the ingredient list>,
+  "protein": <grams of protein per serving>,
+  "carbs": <grams of carbohydrate per serving>,
+  "fat": <grams of fat per serving>,
   "difficulty": "Easy" | "Medium" | "Hard",
   "dietary": ["healthy", "high-protein", "gluten-free", "vegetarian", "vegan", "dairy-free"],
   "ingredients": [
@@ -262,6 +274,13 @@ stepTimers must have one entry per step, in the same order. Use a number of seco
 only for a definite, unattended wait ("simmer 10 minutes", "bake 25 minutes"), and
 null for everything else — including "until golden, about 5 minutes", where the cook
 is watching rather than waiting. When unsure, null.
+
+- calories, protein, carbs and fat are PER SERVING — work them out from the
+  ingredient list and divide by the serving count, do not guess them from the
+  dish's name. Use standard reference values per ingredient. Ignore anything
+  listed "to taste" and negligible amounts of salt, pepper and water. If an
+  amount is missing, assume a normal household quantity. Whole numbers, never a
+  range and never null. If the source states its own figures, prefer those.
 
 If the image shows a video frame with food being prepared, describe what you see and estimate the recipe.
 Return ONLY valid JSON, no markdown or extra text.`;
