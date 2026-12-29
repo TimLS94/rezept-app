@@ -208,9 +208,13 @@ only the user's own writing, not what they saved.
   discovered on Wednesday. The note must never quote a recipe number: those are
   prompt indices and meant nothing to the reader, which is exactly what the
   first live note did.
-- **Every protein figure is a guess.** 77 of the 88 carry nutrition and all 77
-  are `estimated: true`. The prompt is told, so "high protein" prefers the
-  creator-set `high-protein` tag (29 recipes) first and the estimates second.
+- **Every protein figure is a guess.** 77 of the 89 free active recipes carry
+  nutrition and all 77 are `estimated: true` (re-counted 2026-12-29; the
+  catalogue gained one recipe and no new figures). The prompt is told, so
+  "high protein" prefers the creator-set `high-protein` tag (29 recipes) first
+  and the estimates second. Of the twelve without a block, seven have no
+  calorie figure at all and five had one with no flag — see
+  `backfill_unflagged_nutrition.sql`.
 - **Some tags are wrong.** Six recipes are tagged `vegetarian` while naming
   shellfish or fish — "Lemon Garlic Lobster Tail" among them. The prompt is
   told to believe the name over the tag and to mention it. Fixing the tags
@@ -287,9 +291,10 @@ checked in December. Verify before relying on any of them.
 | Creator-safe deletion | `delete_account_creator_safe.sql` | ✅ run 2026-12-14. `select pg_get_function_result('public.delete_account'::regproc)` → **jsonb** |
 | Recipe takedown without deletion | `recipe_active.sql` | `is_active` column on recipes |
 | Paid content gate | `get_recipe_full.sql` | Server-side; the client gate alone is not the gate |
-| A like is not a favourite | `recipe_likes.sql` | ⚠️ **NOT RUN YET.** New `recipe_likes` table, plus `liked` added to `recipe_engagement()` and `creator_engagement()`. `favorited` stays in the answer so a bundle without the OTA behaves exactly as before |
-| Which meal a recipe is | `recipe_meal_slot.sql` | ⚠️ **NOT RUN YET.** `meal_slot` on `recipes` and `my_recipes`, plus the column grant and an updated `admin_draft_for_creator`. Deliberately NOT in `RECIPE_LIST_COLUMNS`: `lib/planner.ts` asks for it separately, so the app is unharmed until this runs |
-| The planner remembers the day | `meal_plan_day_slot.sql` | ⚠️ **NOT RUN YET.** `day` and `meal_slot` on `meal_plan_items`. Without it the day a meal sits on is lost on every restart — a bug that predates the AI planner |
+| A like is not a favourite | `recipe_likes.sql` | ✅ run 2026-12-27, re-verified 2026-12-29: `recipe_likes` selectable, `recipe_engagement()` answers `{liked, saved, cooked, favorited}`. `favorited` stays in the answer so a bundle without the OTA behaves exactly as before |
+| Which meal a recipe is | `recipe_meal_slot.sql` | ✅ run 2026-12-26, re-verified 2026-12-29: `meal_slot` readable on `recipes` and `my_recipes`. Deliberately NOT in `RECIPE_LIST_COLUMNS`: `lib/planner.ts` asks for it separately |
+| The planner remembers the day | `meal_plan_day_slot.sql` | ✅ run 2026-12-26, re-verified 2026-12-29: `day` and `meal_slot` selectable on `meal_plan_items`. Without it the day a meal sits on was lost on every restart — a bug that predated the AI planner |
+| Five unflagged calorie figures | `backfill_unflagged_nutrition.sql` | ⚠️ **NOT RUN YET.** Fills `nutrition` on the five live recipes that had `calories` and no flag, so `caloriesLabel()` stops printing a guess as a measurement. Guarded on `nutrition is null`, so re-running cannot overwrite a hand-entered figure |
 | One handle, one creator | `unique_creator_handle.sql` | ✅ run 2026-12-16. Excludes `''` as well as null, because runtime 1.0.0 clients store a blank handle as the empty string forever. `select indexdef from pg_indexes where indexname = 'profiles_username_unique'` |
 
 **A thing to know before adding a column to `recipes`:** `select` was revoked
